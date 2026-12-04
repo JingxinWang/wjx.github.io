@@ -1,0 +1,564 @@
+import * as THREE from 'three';
+
+/* =========================================================================
+   NUTEMPEROR — 26 engraved spheres
+   Front: polished/scratched metal. Click: the sphere flips and shows its
+   letter engraved (displaced + normal-perturbed) into the back face.
+   ========================================================================= */
+
+const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
+const FONT_STACK = '"Cinzel", "Times New Roman", serif';
+
+// One natural stone per letter, A→Z (Poliigon Mega Pack marbles & granites, in assets/textures).
+// Nature theme, two families alternating:
+//  - polished stones (Poliigon marbles/granites): calacatta, rosso, onyx, verde, emperador, terrazzo…
+//  - raw, bumpy surfaces with real displacement: sand ripples, river pebbles, moss on stone,
+//    cracked earth, coral, gravel, terracotta… (Poliigon Ground + CGAxis Clay/Organic)
+// rep  = how many times the texture wraps around the sphere (higher = finer pattern)
+// env  = reflection strength
+// disp = displacement depth (sphere radius = 1); omit for polished stone
+const MATERIALS = [
+  /* A */ { key: 'calacatta',     rep: 3, env: 1.0 },
+  /* B */ { key: 'sand_ripple',   rep: 2, env: 0.8, disp: 0.07 },
+  /* C */ { key: 'rosso_granite', rep: 2, env: 1.0 },
+  /* D */ { key: 'moss_stone',    rep: 2, env: 0.7, disp: 0.10 },
+  /* E */ { key: 'nero_marquina', rep: 3, env: 1.1 },
+  /* F */ { key: 'coral',         rep: 3, env: 0.8, disp: 0.06 },
+  /* G */ { key: 'honey_onyx',    rep: 3, env: 1.0 },
+  /* H */ { key: 'river_pebble',  rep: 3, env: 0.9, disp: 0.08 },
+  /* I */ { key: 'blue_granite',  rep: 2, env: 1.0 },
+  /* J */ { key: 'cracked_earth', rep: 2, env: 0.7, disp: 0.06 },
+  /* K */ { key: 'verde_alpi',    rep: 3, env: 1.1 },
+  /* L */ { key: 'flow_clay',     rep: 2, env: 0.9, disp: 0.07 },
+  /* M */ { key: 'rosa',          rep: 3, env: 1.0 },
+  /* N */ { key: 'gravel',        rep: 2, env: 0.8, disp: 0.09 },
+  /* O */ { key: 'emperador',     rep: 3, env: 1.0 },
+  /* P */ { key: 'terracotta',    rep: 2, env: 0.7, disp: 0.06 },
+  /* Q */ { key: 'bardiglio',     rep: 3, env: 1.0 },
+  /* R */ { key: 'cracked_mud',   rep: 2, env: 0.7, disp: 0.07 },
+  /* S */ { key: 'lilac',         rep: 3, env: 1.0 },
+  /* T */ { key: 'verde_ubatuba', rep: 2, env: 1.0 },
+  /* U */ { key: 'sage_crackle',  rep: 2, env: 0.7, disp: 0.06 },
+  /* V */ { key: 'terrazzo',      rep: 3, env: 1.0 },
+  /* W */ { key: 'white_plaster', rep: 2, env: 0.8, disp: 0.06 },
+  /* X */ { key: 'grigio',        rep: 3, env: 1.0 },
+  /* Y */ { key: 'pink_gneiss',   rep: 3, env: 1.0 },
+  /* Z */ { key: 'breccia',       rep: 3, env: 1.0 },
+];
+
+const RADIUS = 1;
+const SPACING = 2.5;
+
+/* ---------- renderer / scene ---------- */
+const canvas = document.getElementById('stage');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.0;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(28, window.innerWidth / window.innerHeight, 0.1, 200);
+
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(makeStudio(), 0.0).texture;
+scene.environmentIntensity = 1.0;
+
+// Mid-grey studio with bright softboxes: polished stone keeps its own colour and
+// shows crisp window highlights, like a product shot.
+function makeStudio() {
+  const env = new THREE.Scene();
+  const dome = new THREE.Mesh(
+    new THREE.SphereGeometry(50, 64, 32),
+    new THREE.ShaderMaterial({
+      side: THREE.BackSide,
+      vertexShader: 'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+      fragmentShader: `varying vec3 vP;
+        void main(){
+          float y = normalize(vP).y;
+          vec3 top = vec3(0.62, 0.64, 0.67), mid = vec3(0.42, 0.44, 0.47), low = vec3(0.30, 0.31, 0.33);
+          vec3 c = y > 0.0 ? mix(mid, top, smoothstep(0.0, 0.7, y)) : mix(mid, low, smoothstep(0.0, -0.6, y));
+          gl_FragColor = vec4(c, 1.0);
+        }`,
+    })
+  );
+  env.add(dome);
+  const box = (w, h, x, y, z, k, col = 0xffffff) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(col).multiplyScalar(k), side: THREE.DoubleSide }));
+    m.position.set(x, y, z); m.lookAt(0, 0, 0); env.add(m);
+  };
+  box(26, 12, -18, 22, 22, 6.0);           // key softbox, upper left front
+  box(8, 30, 30, 4, 8, 3.5, 0xeef4ff);     // cool strip, right
+  box(36, 6, 0, 30, -10, 2.5);             // overhead
+  box(20, 10, 8, -6, 30, 1.2);             // low fill from the front
+  box(6, 40, -30, 0, -14, 0.4, 0x6b7380);  // grey flag, left back
+  box(6, 40, 24, 0, -26, 0.45, 0x6b7380);  // grey flag, right back
+  return env;
+}
+
+// A raking key light makes the engraving read; a cool rim separates spheres from the bg.
+const key = new THREE.DirectionalLight(0xf4f8ff, 2.2);
+key.position.set(-6, 8, 9);
+scene.add(key);
+const rim = new THREE.DirectionalLight(0xb9c8ff, 1.0);
+rim.position.set(7, -3, -6);
+scene.add(rim);
+scene.add(new THREE.AmbientLight(0xffffff, 0.08));
+
+/* ---------- loading ---------- */
+const manager = new THREE.LoadingManager();
+const loaderBar = document.getElementById('loaderBar');
+manager.onProgress = (_, loaded, total) => { loaderBar.style.width = `${(loaded / total) * 100}%`; };
+// resolves once every texture is in, however long the font takes to arrive
+const texturesReady = new Promise((resolve) => { manager.onLoad = resolve; });
+const texLoader = new THREE.TextureLoader(manager);
+const maxAniso = renderer.capabilities.getMaxAnisotropy();
+
+function loadSet(spec) {
+  const base = `assets/textures/${spec.key}/`;
+  const t = {};
+  const maps = ['diffuse', 'normal', 'roughness', 'metalness', 'ao'];
+  if (spec.disp) maps.push('height');
+  for (const m of maps) {
+    const tex = texLoader.load(base + m + '.jpg');
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.anisotropy = maxAniso;
+    if (m === 'diffuse') tex.colorSpace = THREE.SRGBColorSpace;
+    t[m] = tex;
+  }
+  return t;
+}
+const sets = Object.fromEntries(MATERIALS.map(m => [m.key, loadSet(m)]));
+
+/* ---------- letter height maps ---------- */
+const LETTER_RES = 512;
+function makeLetterTexture(ch) {
+  const S = LETTER_RES;
+  // 1) glyph as pure alpha (works even if a colour font paints coloured glyphs)
+  const g = document.createElement('canvas'); g.width = g.height = S;
+  const gc = g.getContext('2d');
+  gc.font = `500 ${S * 0.8}px ${FONT_STACK}`;
+  gc.textAlign = 'center';
+  gc.textBaseline = 'alphabetic';
+  const m = gc.measureText(ch);
+  const asc = m.actualBoundingBoxAscent, desc = m.actualBoundingBoxDescent;
+  const left = m.actualBoundingBoxLeft, right = m.actualBoundingBoxRight;
+  const x = S / 2 + (left - right) / 2;
+  const y = S / 2 + (asc - desc) / 2;
+  gc.fillStyle = '#fff';
+  gc.fillText(ch, x, y);
+  gc.globalCompositeOperation = 'source-in';
+  gc.fillRect(0, 0, S, S);
+
+  // 2) height field: soft blur gives a chiselled bevel, a tighter copy keeps the floor crisp
+  const c = document.createElement('canvas'); c.width = c.height = S;
+  const cc = c.getContext('2d');
+  cc.fillStyle = '#000'; cc.fillRect(0, 0, S, S);
+  cc.filter = 'blur(5px)'; cc.globalAlpha = 0.65; cc.drawImage(g, 0, 0);
+  cc.filter = 'blur(1.6px)'; cc.globalAlpha = 0.5; cc.drawImage(g, 0, 0);
+  cc.filter = 'none'; cc.globalAlpha = 1;
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.NoColorSpace;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.anisotropy = maxAniso;
+  return tex;
+}
+
+/* ---------- engraving shader patch ---------- */
+const ENGRAVE_COMMON = /* glsl */`
+  uniform sampler2D uLetter;
+  uniform float uLetterSize;
+  uniform float uDepth;
+  vec2 letterUV(vec3 p) {
+    vec3 n = normalize(p);
+    return vec2(-n.x, n.y) / (2.0 * uLetterSize) + 0.5;
+  }
+  float backMask(vec3 p) {
+    return smoothstep(-0.30, -0.55, normalize(p).z);
+  }
+  float letterAt(vec2 uv) {
+    vec2 inside = step(vec2(0.0), uv) * step(uv, vec2(1.0));
+    return texture2D(uLetter, uv).r * inside.x * inside.y;
+  }
+`;
+
+function patchEngrave(material, letterTex) {
+  const uniforms = {
+    uLetter: { value: letterTex },
+    uLetterSize: { value: 0.54 },
+    uDepth: { value: 0.11 },               // engraving depth (sphere radius = 1)
+    uBump: { value: 1.0 },
+    uSeed: { value: Math.random() * 100 }, // each sphere wears differently
+  };
+  material.userData.engrave = uniforms;
+  material.customProgramCacheKey = () => 'engrave-v2';
+  material.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, uniforms);
+
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', `#include <common>
+        ${ENGRAVE_COMMON}
+        varying vec3 vObjPos;
+        varying vec3 vTu;
+        varying vec3 vTv;`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+        vObjPos = position;
+        float hV = letterAt(letterUV(position)) * backMask(position);
+        transformed -= objectNormal * uDepth * hV;
+        vTu = normalize(mat3(modelViewMatrix) * vec3(-1.0, 0.0, 0.0));
+        vTv = normalize(mat3(modelViewMatrix) * vec3(0.0, 1.0, 0.0));`);
+
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>
+        ${ENGRAVE_COMMON}
+        uniform float uBump;
+        uniform float uSeed;
+        varying vec3 vObjPos;
+        varying vec3 vTu;
+        varying vec3 vTv;
+        float gCav;   // 0..1 how deep we are inside the letter
+        float gGold;  // 0..1 gold leaf coverage
+        float gWear;  // fine noise reused for the gold's roughness
+
+        float h21(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+        float vnoise(vec2 p) {
+          vec2 i = floor(p), f = fract(p);
+          f = f * f * (3.0 - 2.0 * f);
+          return mix(mix(h21(i), h21(i + vec2(1.0, 0.0)), f.x),
+                     mix(h21(i + vec2(0.0, 1.0)), h21(i + vec2(1.0, 1.0)), f.x), f.y);
+        }
+        float fbm(vec2 p) {
+          float v = 0.0, a = 0.5;
+          for (int i = 0; i < 5; i++) { v += a * vnoise(p); p = p * 2.03 + 17.0; a *= 0.5; }
+          return v;
+        }`)
+      .replace('#include <map_fragment>', `#include <map_fragment>
+        gCav = letterAt(letterUV(vObjPos)) * backMask(vObjPos);
+        {
+          // Gold leaf laid into the engraving, worn unevenly:
+          //  - it reaches up the walls only so far, and that line wanders (broad noise)
+          //  - small flakes are missing here and there, more of them near the rim
+          vec2 luv = letterUV(vObjPos);
+          float broad = fbm(luv * 9.0 + uSeed);
+          float flakes = fbm(luv * 46.0 + uSeed * 1.7);
+          gWear = fbm(luv * 120.0 + uSeed * 0.3);
+          float reach = clamp(0.34 + (broad - 0.5) * 0.8, 0.15, 0.7); // where the gilding stops on the wall
+          float g = smoothstep(reach - 0.03, reach + 0.03, gCav);
+          float rim = 1.0 - smoothstep(0.55, 0.95, gCav);         // 1 near the edge, 0 on the floor
+          g *= 1.0 - smoothstep(0.66 - rim * 0.12, 0.70 - rim * 0.12, flakes); // chipped flakes
+          gGold = g;
+        }
+        // bare engraved stone: a touch darker, as if sandblasted
+        diffuseColor.rgb *= mix(1.0, 0.82, gCav);
+        // gold: slightly varied tone, like hand-laid leaf
+        vec3 goldA = vec3(1.0, 0.74, 0.32), goldB = vec3(0.93, 0.62, 0.24);
+        diffuseColor.rgb = mix(diffuseColor.rgb, mix(goldA, goldB, gWear), gGold);`)
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+        roughnessFactor = mix(roughnessFactor, max(roughnessFactor, 0.68), gCav);
+        roughnessFactor = mix(roughnessFactor, 0.18 + gWear * 0.3, gGold);`)
+      .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
+        metalnessFactor = mix(metalnessFactor, 1.0, gGold);`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+        {
+          vec2 luv = letterUV(vObjPos);
+          float e = 1.25 / ${LETTER_RES}.0;
+          float hx = letterAt(luv + vec2(e, 0.0)) - letterAt(luv - vec2(e, 0.0));
+          float hy = letterAt(luv + vec2(0.0, e)) - letterAt(luv - vec2(0.0, e));
+          float span = 2.0 * e * 2.0 * uLetterSize;           // uv step -> object units
+          vec2 slope = uDepth * vec2(hx, hy) / span * backMask(vObjPos) * uBump;
+          vec3 tu = normalize(vTu - normal * dot(normal, vTu));
+          vec3 tv = normalize(vTv - normal * dot(normal, vTv));
+          normal = normalize(normal + slope.x * tu + slope.y * tv);
+        }`)
+      .replace('#include <aomap_fragment>', `#include <aomap_fragment>
+        // cavity occlusion on the engraved walls
+        reflectedLight.indirectDiffuse *= mix(1.0, 0.45, gCav);
+        reflectedLight.indirectSpecular *= mix(1.0, 0.75, gCav * (1.0 - gGold * 0.5));`);
+  };
+}
+
+/* ---------- soft shadow (white backdrop needs grounding) ---------- */
+function makeShadowTexture() {
+  const c = document.createElement('canvas'); c.width = c.height = 256;
+  const x = c.getContext('2d');
+  const g = x.createRadialGradient(128, 128, 0, 128, 128, 128);
+  g.addColorStop(0, 'rgba(24,32,44,0.55)');
+  g.addColorStop(0.45, 'rgba(24,32,44,0.22)');
+  g.addColorStop(1, 'rgba(24,32,44,0)');
+  x.fillStyle = g; x.fillRect(0, 0, 256, 256);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+const shadowTex = makeShadowTexture();
+const shadowGeo = new THREE.PlaneGeometry(2.6, 1.3);
+
+/* ---------- spheres ---------- */
+const geometry = new THREE.SphereGeometry(RADIUS, 320, 224); // dense enough for crisp engraved walls
+const geometryHi = new THREE.SphereGeometry(RADIUS, 384, 256); // enough vertices for real displacement
+const spheres = [];
+
+function buildSpheres() {
+  LETTERS.forEach((ch, i) => {
+    const spec = MATERIALS[i];
+    const src = sets[spec.key];
+    // per-sphere texture clones with a random offset so no two balls look identical
+    const off = new THREE.Vector2(Math.random(), Math.random());
+    const clone = (t) => {
+      const c = t.clone();
+      c.repeat.set(spec.rep, spec.rep / 2); // sphere UVs are 2:1, keep texels square
+      c.offset.copy(off);
+      return c;
+    };
+
+    const mat = new THREE.MeshStandardMaterial({
+      map: clone(src.diffuse),
+      normalMap: clone(src.normal),
+      normalScale: new THREE.Vector2(1.0, 1.0),
+      roughnessMap: clone(src.roughness),
+      roughness: 1.0,
+      metalnessMap: clone(src.metalness),
+      metalness: 1.0,
+      aoMap: clone(src.ao),
+      aoMapIntensity: 1.0,
+      envMapIntensity: spec.env,
+    });
+    if (spec.disp) {
+      mat.displacementMap = clone(src.height);
+      mat.displacementScale = spec.disp;
+      mat.displacementBias = -spec.disp * 0.5; // keep the average surface on the sphere
+    }
+    patchEngrave(mat, makeLetterTexture(ch));
+
+    const flip = new THREE.Mesh(spec.disp ? geometryHi : geometry, mat);   // rotates on click
+    const sway = new THREE.Group();               // follows the pointer
+    const holder = new THREE.Group();             // grid position + float
+    sway.add(flip); holder.add(sway); scene.add(holder);
+    const shadow = new THREE.Mesh(shadowGeo, new THREE.MeshBasicMaterial({
+      map: shadowTex, transparent: true, depthWrite: false, toneMapped: false,
+    }));
+    shadow.renderOrder = -1;
+    scene.add(shadow);
+    flip.userData.index = i;
+
+    spheres.push({
+      ch, holder, sway, flip, mat, shadow,
+      home: new THREE.Vector3(),
+      flipped: false,
+      dwell: 0, away: 0,
+      angle: 0, angleVel: 0,            // flip spring
+      rx: 0, ry: 0, rxv: 0, ryv: 0,     // sway spring
+      hover: 0,
+      lift: 0,
+      appear: 0,
+      phase: Math.random() * Math.PI * 2,
+      delay: 0,
+    });
+  });
+}
+
+/* ---------- layout: regular grid, column count follows the window ---------- */
+// Every row holds the same number of spheres (only the last row can be shorter).
+// The column count is whichever gives the largest spheres for the current window.
+const USABLE_W = 0.92, USABLE_H = 0.80; // share of the window the grid may use (header/footer)
+
+function pickColumns() {
+  const W = window.innerWidth * USABLE_W, H = window.innerHeight * USABLE_H;
+  let best = 3, bestSize = 0;
+  for (let c = 3; c <= 13; c++) {
+    const rows = Math.ceil(LETTERS.length / c);
+    const size = Math.min(W / c, H / rows);
+    if (size >= bestSize - 0.5) { best = c; bestSize = Math.max(bestSize, size); }
+  }
+  return best;
+}
+
+function layout() {
+  const aspect = window.innerWidth / window.innerHeight;
+  const cols = pickColumns();
+  const rows = Math.ceil(LETTERS.length / cols);
+  spheres.forEach((s, i) => {
+    const r = Math.floor(i / cols), c = i % cols;
+    s.home.set((c - (cols - 1) / 2) * SPACING, ((rows - 1) / 2 - r) * SPACING, 0);
+    s.delay = r * 0.1 + c * 0.04;
+  });
+
+  // fit camera so the grid fills the usable area
+  const gridW = cols * SPACING;
+  const gridH = rows * SPACING;
+  const vfov = THREE.MathUtils.degToRad(camera.fov);
+  const distH = (gridH / USABLE_H) / 2 / Math.tan(vfov / 2);
+  const distW = (gridW / USABLE_W) / 2 / (Math.tan(vfov / 2) * aspect);
+  camera.position.set(0, -SPACING * 0.04, Math.max(distH, distW) + RADIUS);
+  camera.lookAt(0, -SPACING * 0.04, 0);
+}
+
+/* ---------- pointer ---------- */
+const pointer = new THREE.Vector2(0, 0);       // NDC
+const pointerSmooth = new THREE.Vector2(0, 0);
+const raycaster = new THREE.Raycaster();
+let hovered = null;
+let pointerInside = false;
+
+function setPointer(e) {
+  pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
+  pointer.y = -(e.clientY / window.innerHeight) * 2 + 1;
+  pointerInside = true;
+}
+window.addEventListener('pointermove', setPointer);
+window.addEventListener('pointerleave', () => { pointerInside = false; });
+document.addEventListener('mouseleave', () => { pointerInside = false; });
+
+function pick() {
+  raycaster.setFromCamera(pointer, camera);
+  const hits = raycaster.intersectObjects(spheres.map(s => s.flip), false);
+  return hits.length ? spheres[hits[0].object.userData.index] : null;
+}
+
+const revealEl = document.getElementById('reveal');
+let revealTimer;
+const HOVER_TO_FLIP = 0;     // seconds the cursor rests on a sphere before it turns (0 = instantly)
+const AWAY_TO_RETURN = 1.2;  // seconds after the cursor leaves before it turns back
+
+function setFlip(s, on) {
+  if (s.flipped === on) return;
+  s.flipped = on;
+  s.angleVel += on ? 2.5 : -2.5; // a little kick so it feels struck
+  if (on) {
+    revealEl.textContent = s.ch;
+    revealEl.classList.add('on');
+    clearTimeout(revealTimer);
+    revealTimer = setTimeout(() => revealEl.classList.remove('on'), 1800);
+  }
+}
+
+// Mouse: hover to flip (handled in tick). Touch/pen has no hover, so a tap toggles.
+canvas.addEventListener('pointerdown', (e) => {
+  if (e.pointerType === 'mouse') return;
+  setPointer(e);
+  const s = pick();
+  if (s) { setFlip(s, !s.flipped); s.away = -3; }
+});
+
+/* ---------- animation ---------- */
+const clock = new THREE.Clock();
+const tmp = new THREE.Vector3();
+let started = false;
+let startTime = 0;
+
+function spring(x, v, target, k, d, dt) {
+  const a = -k * (x - target) - d * v;
+  v += a * dt;
+  x += v * dt;
+  return [x, v];
+}
+
+function tick() {
+  const dt = Math.min(clock.getDelta(), 1 / 30);
+  const t = clock.elapsedTime;
+
+  pointerSmooth.lerp(pointerInside ? pointer : new THREE.Vector2(0, 0), 1 - Math.pow(0.0015, dt));
+
+  // hover detection
+  const h = pointerInside ? pick() : null;
+  if (h !== hovered) {
+    hovered = h;
+    canvas.style.cursor = h ? 'pointer' : 'default';
+  }
+
+  // world position of the pointer on the z=0 plane
+  raycaster.setFromCamera(pointerSmooth, camera);
+  const ray = raycaster.ray;
+  const tPlane = -ray.origin.z / ray.direction.z;
+  const pWorld = tmp.copy(ray.direction).multiplyScalar(tPlane).add(ray.origin);
+
+  for (const s of spheres) {
+    // entrance
+    const local = started ? Math.max(0, (t - startTime - s.delay) / 1.4) : 0;
+    s.appear = local >= 1 ? 1 : 1 - Math.pow(1 - local, 3);
+
+    // sway: lean toward the cursor, stronger when close
+    const dx = pWorld.x - s.home.x;
+    const dy = pWorld.y - s.home.y;
+    const dist = Math.hypot(dx, dy);
+    const fall = 1 / (1 + dist * 0.35);
+    const targetRy = THREE.MathUtils.clamp(dx * 0.11, -0.45, 0.45) * (0.5 + fall);
+    const targetRx = THREE.MathUtils.clamp(-dy * 0.11, -0.45, 0.45) * (0.5 + fall);
+    [s.ry, s.ryv] = spring(s.ry, s.ryv, targetRy, 30, 7, dt);
+    [s.rx, s.rxv] = spring(s.rx, s.rxv, targetRx, 30, 7, dt);
+
+    // idle breathing
+    const bob = Math.sin(t * 0.8 + s.phase) * 0.035;
+    const idleY = Math.sin(t * 0.37 + s.phase) * 0.06;
+
+    s.sway.rotation.set(s.rx + Math.sin(t * 0.5 + s.phase) * 0.03, s.ry + idleY, 0);
+
+    // flip spring (slightly under-damped → a soft settle)
+    // hover dwell → flip; leave → flip back after a pause
+    if (hovered === s) {
+      s.dwell += dt; s.away = 0;
+      if (!s.flipped && s.dwell >= HOVER_TO_FLIP) setFlip(s, true);
+    } else {
+      s.dwell = 0;
+      if (s.flipped) { s.away += dt; if (s.away >= AWAY_TO_RETURN) setFlip(s, false); }
+    }
+
+    const target = s.flipped ? Math.PI : 0;
+    [s.angle, s.angleVel] = spring(s.angle, s.angleVel, target, 38, 7.5, dt);
+    s.flip.rotation.y = s.angle;
+
+    // lift toward the camera mid-flip, and on hover
+    const midFlip = Math.sin(THREE.MathUtils.clamp(s.angle, 0, Math.PI));
+    s.hover += ((hovered === s ? 1 : 0) - s.hover) * (1 - Math.pow(0.002, dt));
+    const lift = midFlip * 0.9 + s.hover * 0.25;
+
+    const scale = (0.0001 + s.appear) * (1 + s.hover * 0.035);
+    s.holder.scale.setScalar(scale);
+    s.holder.position.set(
+      s.home.x,
+      s.home.y + bob - (1 - s.appear) * 0.8,
+      s.home.z + lift
+    );
+    // shadow sits on a wall behind, below-right of the key light; softens as the ball lifts
+    s.shadow.position.set(s.home.x + 0.25, s.home.y - 0.95 + bob * 0.3, -1.4);
+    s.shadow.scale.setScalar(s.appear * (1 + lift * 0.25));
+    s.shadow.material.opacity = s.appear * (0.85 - lift * 0.35);
+  }
+
+  renderer.render(scene, camera);
+  requestAnimationFrame(tick);
+}
+
+/* ---------- boot ---------- */
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  layout();
+});
+
+async function boot() {
+  // make sure the brand font is ready before glyphs are rasterised into height maps
+  try {
+    await document.fonts.load(`500 100px "Cinzel"`, 'ABCXYZ');
+    await document.fonts.ready;
+  } catch (_) { /* fall back silently */ }
+  const probe = document.createElement('canvas').getContext('2d');
+  probe.font = '500 100px "Cinzel", monospace'; const a = probe.measureText('NUTEMPEROR').width;
+  probe.font = '100px monospace'; const b = probe.measureText('NUTEMPEROR').width;
+  const usingTrajan = Math.abs(a - b) > 1;
+  console.info('[NUTEMPEROR] Cinzel loaded:', usingTrajan);
+
+  await texturesReady;   // build after textures exist (avoids empty-texture warnings)
+  buildSpheres();
+  layout();
+  // compile everything up front so the first flip doesn't hitch
+  renderer.compile(scene, camera);
+  document.getElementById('loader').classList.add('done');
+  started = true;
+  startTime = clock.elapsedTime + 0.3;
+
+  tick();
+}
+boot();
