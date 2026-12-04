@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="assets/favicon-48.png" sizes="48x48" type="image/png">
+  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+  <title>Works</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body class="page">
+  <header class="topbar">
+    <a class="brand" href="index.html" id="brand"></a>
+    <nav class="pagenav"><a href="works.html">Works</a><a href="about.html">About</a></nav>
+  </header>
+
+  <main class="works">
+    <div class="works-grid" id="works"></div>
+  </main>
+
+  <script src="js/config.js"></script>
+  <script src="js/common.js"></script>
+  <script>
+    /* Works list: one card per project in config.js, in the same order. */
+    (() => {
+      const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+      document.title = `Works — ${(window.SITE || {}).name || ""}`;
+      document.getElementById("works").innerHTML = (window.PROJECTS || []).map(p => `
+        <a class="work" href="${esc(p.link || "project.html?id=" + encodeURIComponent(p.id))}">
+          <span class="work-img"><img src="${esc(p.cover)}" alt="" loading="lazy"></span>
+          <span class="work-cap"><strong>${esc(p.title)}</strong>${p.subtitle ? ` : ${esc(p.subtitle)}` : ""}</span>
+        </a>`).join("");
+      requestAnimationFrame(() => document.body.classList.add("ready"));
+    })();
+  </script>
+  <script>window.ANTS_PAGE = "works";</script>
+  <script src="js/ants.js"></script>
+</body>
+</html>
