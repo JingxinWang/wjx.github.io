@@ -73,7 +73,8 @@ window.SITE = {
   shapeOptions: ["logo", "circle", "spiral", "heart", "ring", { type: "text", text: "金光" }],
 
   theme: {
-    bg: "#ffffff",
+    bg: "#ffffff",       // background for Works, About and project pages
+    homeBg: "#e9e9e9",   // homepage background (leave out to use bg)
     fg: "#111111",
     muted: "#8c8c8c",
     accent: "#111111"

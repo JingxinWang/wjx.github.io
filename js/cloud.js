@@ -532,6 +532,49 @@
     stage.addEventListener("click", e => { if (dragged) { e.preventDefault(); e.stopImmediatePropagation(); dragged = false; } }, true);
     // Double-click empty space to reset.
     stage.addEventListener("dblclick", e => { if (!e.target.closest(".tile")) { cam.tz = 1; cam.tx = cam.ty = 0; } });
+
+    /* Phones and tablets: two fingers pinch to zoom (and move), one finger drags once zoomed in.
+       A tap still opens the project; a tap after a drag or pinch does not. */
+    const fingers = new Map();
+    let pinch = null, swipe = null;
+    const mid = () => { const p = [...fingers.values()]; return { x: (p[0].x + p[1].x) / 2, y: (p[0].y + p[1].y) / 2, d: Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y) || 1 }; };
+    stage.addEventListener("pointerdown", e => {
+      if (e.pointerType !== "touch") return;
+      fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (fingers.size === 2) { pinch = mid(); swipe = null; dragged = true; setHover(null); }
+      else if (fingers.size === 1) { swipe = { x: e.clientX, y: e.clientY, tx: cam.tx, ty: cam.ty }; dragged = false; }
+    });
+    addEventListener("pointermove", e => {
+      if (e.pointerType !== "touch" || !fingers.has(e.pointerId)) return;
+      fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pinch && fingers.size >= 2) {
+        const m = mid();
+        zoomAt(m.x, m.y, m.d / pinch.d);                       // pinch: zoom around the point between the fingers
+        cam.tx += m.x - pinch.x; cam.ty += m.y - pinch.y; clampPan();   // ...and follow the fingers as they move
+        cam.z = cam.tz; cam.x = cam.tx; cam.y = cam.ty;         // track the fingers directly, no easing lag
+        pinch = m;
+      } else if (swipe) {
+        const dx = e.clientX - swipe.x, dy = e.clientY - swipe.y;
+        if (!dragged && Math.hypot(dx, dy) > 8) dragged = true;
+        if (dragged) { cam.tx = swipe.tx + dx; cam.ty = swipe.ty + dy; clampPan(); cam.x = cam.tx; cam.y = cam.ty; }
+      }
+    });
+    const lift = e => {
+      if (!fingers.delete(e.pointerId)) return;
+      if (fingers.size < 2) pinch = null;
+      // One finger left after a pinch: carry on dragging from where it is.
+      if (fingers.size === 1) { const p = [...fingers.values()][0]; swipe = { x: p.x, y: p.y, tx: cam.tx, ty: cam.ty }; }
+      if (fingers.size === 0) swipe = null;
+    };
+    addEventListener("pointerup", lift);
+    addEventListener("pointercancel", lift);
+    // Double-tap empty space to reset (phones do not always send dblclick).
+    let lastTap = 0;
+    stage.addEventListener("pointerup", e => {
+      if (e.pointerType !== "touch" || dragged || e.target.closest(".tile")) return;
+      const now = performance.now();
+      if (now - lastTap < 320) { cam.tz = 1; cam.tx = cam.ty = 0; lastTap = 0; } else lastTap = now;
+    });
   }
 
   /* ---------- hover-zoom: rest the mouse on an image -> the cloud zooms in on it; move -> zoom back out ----------
