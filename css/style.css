@@ -35,11 +35,16 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 /* ---------- the cloud ---------- */
 .home { overflow: hidden; height: 100vh; height: 100dvh; }
 .stage { position: fixed; inset: 0; overflow: hidden; touch-action: none; }
+/* Dragging the cloud must not select images (the blue highlight) or drag the links out. */
+.stage, .stage * {
+  user-select: none; -webkit-user-select: none;
+  -webkit-user-drag: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent;
+}
 .stage.dragging, .stage.dragging .tile { cursor: grabbing; }
 
 .tile {
   position: absolute; left: 0; top: 0;
-  display: block; will-change: transform;
+  display: block;
   opacity: 0;
   transition: opacity .6s ease, filter .4s ease;
   cursor: pointer;

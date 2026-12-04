@@ -62,6 +62,12 @@
   canvas.setAttribute("aria-hidden", "true");
   document.body.prepend(canvas);
   const ctx = canvas.getContext("2d");
+  // The map lines get their own canvas, redrawn only when the view moves (not every frame).
+  const mapCanvas = document.createElement("canvas");
+  mapCanvas.className = "ants-bg";
+  mapCanvas.setAttribute("aria-hidden", "true");
+  document.body.prepend(mapCanvas);
+  const mctx = mapCanvas.getContext("2d");
 
   const load = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; });
   Promise.all(roam ? [null, null] : [load(WALK_MASK), A.map ? load("assets/ants/map-lines.png") : null]).then(([walkImg, linesImg]) => {
@@ -97,10 +103,11 @@
 
     // Map -> screen placement (centred, as tall as the screen × scale).
     const phone = matchMedia("(pointer: coarse)").matches;
-    let k = 1, ox = 0, oy = 0, dpr = 1;
+    let k = 1, ox = 0, oy = 0, dpr = 1, mapView = "";
     function resize() {
       dpr = Math.min(phone ? 1.25 : 2, devicePixelRatio || 1); // phones: fewer pixels to draw
       canvas.width = innerWidth * dpr; canvas.height = innerHeight * dpr;
+      mapCanvas.width = canvas.width; mapCanvas.height = canvas.height; mapView = "";
       if (roam) { MAP_W = innerWidth; MAP_H = innerHeight; k = 1; ox = oy = 0; return; }
       k = innerHeight * A.scale / MAP_H;
       ox = (innerWidth - MAP_W * k) / 2; oy = (innerHeight - MAP_H * k) / 2;
@@ -258,7 +265,13 @@
       view();
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, innerWidth, innerHeight);
-      if (lines) { ctx.globalAlpha = A.mapOpacity; ctx.drawImage(lines, V.ox, V.oy, MAP_W * V.k, MAP_H * V.k); }
+      const key = lines ? `${V.ox.toFixed(1)},${V.oy.toFixed(1)},${V.k.toFixed(4)}` : "";
+      if (lines && key !== mapView) {
+        mapView = key;
+        mctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        mctx.clearRect(0, 0, innerWidth, innerHeight);
+        mctx.globalAlpha = A.mapOpacity; mctx.drawImage(lines, V.ox, V.oy, MAP_W * V.k, MAP_H * V.k);
+      }
       ctx.globalAlpha = A.opacity; ctx.fillStyle = fg; ctx.strokeStyle = fg;
       for (const t of ants) drawAnt(t);
       ctx.globalAlpha = 1;

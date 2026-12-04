@@ -199,7 +199,9 @@
       });
     } else pool.forEach(x => pairs.push({ ...x, group: groupOf(x.p) }));
     const mix = all.slice().sort(() => Math.random() - 0.5);
-    for (let i = 0; i < islandsCfg.logoTiles; i++) pairs.push({ ...mix[i % mix.length], group: "logo" });
+    // Phones get a lighter logo cloud (fewer images to move every frame).
+    const logoN = Math.round(islandsCfg.logoTiles * (matchMedia("(pointer: coarse)").matches ? 0.65 : 1));
+    for (let i = 0; i < logoN; i++) pairs.push({ ...mix[i % mix.length], group: "logo" });
   } else {
     pairs = all.map(x => ({ ...x, group: "logo" }));
     const count = Math.max(S.tiles || 60, pairs.length);
@@ -212,6 +214,7 @@
 
     const a = document.createElement("a");
     a.className = "tile";
+    a.draggable = false;
     a.dataset.group = group;   // "logo", a category (Art...), or "~0".."~2" for the small unthemed islands
     a.href = projectUrl(p);
     if (p.link) { a.target = "_self"; }
@@ -549,6 +552,9 @@
   }
 
   /* ---------- interaction ---------- */
+  // No text/image selection or link dragging while dragging the cloud (some browsers ignore the CSS).
+  stage.addEventListener("selectstart", e => e.preventDefault());
+  stage.addEventListener("dragstart", e => e.preventDefault());
   const mouse = { x: innerWidth / 2, y: innerHeight / 2, sx: 0, sy: 0 };
   let hovered = null, filter = null;
 
@@ -949,7 +955,9 @@
   }
   let lastNow = 0;
 
+  let frameNo = 0;
   function frame(now) {
+    frameNo++;
     const time = now / 1000;
     const W = innerWidth, H = innerHeight;
     mouse.sx += ((mouse.x / W - 0.5) - mouse.sx) * 0.06;
@@ -1004,6 +1012,13 @@
       const sy = (t.y - H / 2) * cam.z + H / 2 + cam.y;
       const zs = cam.z / cam.drawnZ; // extra scale until the images are resized
 
+      // Images off screen are taken out of the page until they come back: far less work per frame,
+      // and much less memory on phones.
+      const reach = t.size * cam.z * 1.1 + 60;
+      const off = t !== hovered && (sx < -reach || sx > W + reach || sy < -reach || sy > H + reach);
+      if (off !== t.off) { t.off = off; t.el.style.display = off ? "none" : ""; }
+      if (off) continue;
+
       // 3D tilt toward the cursor on the hovered image.
       let trx = 0, try_ = 0;
       if (t === hovered && !reduceMotion && !dwell.active) {
@@ -1019,7 +1034,7 @@
       t.ry += (try_ - t.ry) * 0.12;
 
       // Lighter cloud: far images are fainter, each one slowly breathes, and the area around the cursor clears up.
-      if (airy) {
+      if (airy && ((t.order + frameNo) & 1) === 0) {   // half the images per frame is plenty for a slow fade
         let a = t.weightNow > 1 ? 1 : airy.min + (1 - airy.min) * t.depth;
         a *= 1 - airy.breathe * (0.5 + 0.5 * Math.sin(time * t.speed * 0.9 + t.phase * 3));
         if (mouse.seen && airy.spotlight > 0) {
@@ -1029,9 +1044,11 @@
         if (Math.abs(a - (t.a ?? -1)) > (phone ? 0.04 : 0.01)) { t.a = a; t.el.style.setProperty("--a", a.toFixed(2)); }
       }
 
-      t.el.style.transform =
-        `translate3d(${sx.toFixed(1)}px, ${sy.toFixed(1)}px, 0) translate(-50%, -50%) ` +
-        `perspective(800px) rotateX(${t.rx.toFixed(2)}deg) rotateY(${t.ry.toFixed(2)}deg) rotate(${t.rot}deg) scale(${(t.s * zs).toFixed(3)})`;
+      const tilted = Math.abs(t.rx) > 0.05 || Math.abs(t.ry) > 0.05;
+      const tf = `translate3d(${sx.toFixed(1)}px, ${sy.toFixed(1)}px, 0) translate(-50%, -50%) ` +
+        (tilted ? `perspective(800px) rotateX(${t.rx.toFixed(2)}deg) rotateY(${t.ry.toFixed(2)}deg) ` : "") +
+        (t.rot ? `rotate(${t.rot}deg) ` : "") + `scale(${(t.s * zs).toFixed(3)})`;
+      if (tf !== t.tf) { t.tf = tf; t.el.style.transform = tf; }   // skip unchanged images
       if (t === hovered) t.el.style.zIndex = 500;
       else if (t.el.style.zIndex === "500") t.el.style.zIndex = 10 + Math.round(t.depth * 50);
     }
