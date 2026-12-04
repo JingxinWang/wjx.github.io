@@ -947,10 +947,19 @@
     };
     const D = DeviceOrientationEvent;
     if (typeof D.requestPermission === "function") {
-      // iPhone: motion access can only be asked for inside a tap, so ask on the first touch.
-      addEventListener("touchend", () => {
-        D.requestPermission().then(r => { if (r === "granted") addEventListener("deviceorientation", onOrientation); }).catch(() => {});
-      }, { once: true });
+      // iPhone: motion access can only be asked for inside a tap. A drag or pinch doesn't count and
+      // Safari refuses silently, so keep asking on every touch until the visitor actually answers.
+      let asking = false;
+      const ask = () => {
+        if (asking) return;
+        asking = true;
+        D.requestPermission().then(r => {
+          removeEventListener("touchend", ask); removeEventListener("click", ask);
+          if (r === "granted") addEventListener("deviceorientation", onOrientation);
+        }).catch(() => { asking = false; });          // not a real tap: try again on the next one
+      };
+      addEventListener("touchend", ask);
+      addEventListener("click", ask);
     } else addEventListener("deviceorientation", onOrientation); // Android: no prompt needed
   }
   let lastNow = 0;
