@@ -96,9 +96,10 @@
     }
 
     // Map -> screen placement (centred, as tall as the screen × scale).
+    const phone = matchMedia("(pointer: coarse)").matches;
     let k = 1, ox = 0, oy = 0, dpr = 1;
     function resize() {
-      dpr = Math.min(2, devicePixelRatio || 1);
+      dpr = Math.min(phone ? 1.25 : 2, devicePixelRatio || 1); // phones: fewer pixels to draw
       canvas.width = innerWidth * dpr; canvas.height = innerHeight * dpr;
       if (roam) { MAP_W = innerWidth; MAP_H = innerHeight; k = 1; ox = oy = 0; return; }
       k = innerHeight * A.scale / MAP_H;
@@ -110,7 +111,7 @@
     const rand = (a, b) => a + Math.random() * (b - a);
     const ants = [];
     const SPACING = 34 * U; // average gap between ants in a line (map px; the map is ~2000 px tall)
-    const n = Math.round(A.count);
+    const n = Math.round(A.count * (phone ? 0.6 : 1)); // phones: fewer ants
     let leftInLines = Math.round(n * A.groups);
     while (ants.length < n) {
       const s = randomSpot();

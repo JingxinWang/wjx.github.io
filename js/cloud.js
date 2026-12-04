@@ -487,7 +487,8 @@
 
   /* ---------- zoom (mouse wheel) + drag to move ---------- */
   const zMin = S.zoom?.min ?? 0.6, zMax = S.zoom?.max ?? 4;
-  const cam = { z: 1, tz: 1, x: 0, y: 0, tx: 0, ty: 0, drawnZ: 0 };
+  const cam = { z: 1, tz: 1, x: 0, y: 0, tx: 0, ty: 0, drawnZ: 0, touching: 0 };
+  const phone = matchMedia("(pointer: coarse)").matches;
   window.CLOUD_CAM = cam; // the ant background (js/ants.js) follows this camera at a distance
   const clampZ = z => Math.min(zMax, Math.max(zMin, z));
   // Keep the cloud from being dragged off screen.
@@ -541,6 +542,7 @@
     stage.addEventListener("pointerdown", e => {
       if (e.pointerType !== "touch") return;
       fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      cam.touching = fingers.size;
       if (fingers.size === 2) { pinch = mid(); swipe = null; dragged = true; setHover(null); }
       else if (fingers.size === 1) { swipe = { x: e.clientX, y: e.clientY, tx: cam.tx, ty: cam.ty }; dragged = false; }
     });
@@ -561,6 +563,7 @@
     });
     const lift = e => {
       if (!fingers.delete(e.pointerId)) return;
+      cam.touching = fingers.size;
       if (fingers.size < 2) pinch = null;
       // One finger left after a pinch: carry on dragging from where it is.
       if (fingers.size === 1) { const p = [...fingers.values()][0]; swipe = { x: p.x, y: p.y, tx: cam.tx, ty: cam.ty }; }
@@ -638,17 +641,56 @@
   const airy = S.airy && !editMode ? { min: 0.35, breathe: 0.25, spotlight: 260, ...S.airy } : null;
   addEventListener("pointermove", () => (mouse.seen = true), { once: true });
 
+  /* ---------- phone tilt (gyroscope), like the NUTEMPEROR spheres ----------
+     Tilting the phone shifts the cloud in layers (near images move more) and leans every image.
+     The "neutral" angle slowly follows how the phone is held, so it reacts to movement, not posture.
+     SITE.tilt in config.js: { strength, lean } or false = off. */
+  const tiltCfg = S.tilt === false || reduceMotion ? null : { strength: 1.6, lean: 14, ...(S.tilt || {}) };
+  const tilt = { active: false, b: 0, g: 0, b0: null, g0: null, x: 0, y: 0, sx: 0, sy: 0 };
+  window.CLOUD_TILT = tilt; // the ant background can follow it too
+  if (tiltCfg && window.DeviceOrientationEvent) {
+    const onOrientation = e => {
+      if (e.beta == null || e.gamma == null) return;
+      let b = e.beta, g = e.gamma;
+      const ang = screen.orientation?.angle ?? window.orientation ?? 0;
+      if (ang === 90) [b, g] = [-g, b]; else if (ang === -90 || ang === 270) [b, g] = [g, -b];
+      if (tilt.b0 === null) { tilt.b0 = b; tilt.g0 = g; }
+      tilt.b = b; tilt.g = g; tilt.active = true;
+    };
+    const D = DeviceOrientationEvent;
+    if (typeof D.requestPermission === "function") {
+      // iPhone: motion access can only be asked for inside a tap, so ask on the first touch.
+      addEventListener("touchend", () => {
+        D.requestPermission().then(r => { if (r === "granted") addEventListener("deviceorientation", onOrientation); }).catch(() => {});
+      }, { once: true });
+    } else addEventListener("deviceorientation", onOrientation); // Android: no prompt needed
+  }
+  let lastNow = 0;
+
   function frame(now) {
     const time = now / 1000;
     const W = innerWidth, H = innerHeight;
     mouse.sx += ((mouse.x / W - 0.5) - mouse.sx) * 0.06;
     mouse.sy += ((mouse.y / H - 0.5) - mouse.sy) * 0.06;
+    const dt = Math.min(0.1, (now - (lastNow || now)) / 1000); lastNow = now;
+    if (tilt.active) {
+      const k = 1 - Math.exp(-dt / 3.5);                         // neutral drifts toward the current pose
+      tilt.b0 += (tilt.b - tilt.b0) * k; tilt.g0 += (tilt.g - tilt.g0) * k;
+      tilt.x = Math.max(-1, Math.min(1, (tilt.g - tilt.g0) / 22)); // left / right
+      tilt.y = Math.max(-1, Math.min(1, (tilt.b - tilt.b0) / 22)); // forward / back
+      tilt.sx += (tilt.x - tilt.sx) * 0.1; tilt.sy += (tilt.y - tilt.sy) * 0.1;
+    }
+    const tsx = tilt.active ? tilt.sx * tiltCfg.strength * 0.5 : 0;
+    const tsy = tilt.active ? tilt.sy * tiltCfg.strength * 0.5 : 0;
 
     cam.z += (cam.tz - cam.z) * 0.14;
     cam.x += (cam.tx - cam.x) * 0.14;
     cam.y += (cam.ty - cam.y) * 0.14;
     // Resize images (instead of scaling them) so they stay sharp when zoomed in.
-    if (Math.abs(cam.z - cam.drawnZ) > 0.002) {
+    // While zooming, images are only scaled (cheap: the graphics card does it); once the zoom
+    // settles and the fingers lift, they are resized once so they are sharp again.
+    const settled = !cam.touching && Math.abs(cam.z - cam.tz) < 0.003;
+    if (cam.drawnZ <= 0 || (settled && Math.abs(cam.z - cam.drawnZ) > 0.002)) {
       cam.drawnZ = cam.z;
       for (const t of tiles) t.el.style.width = (t.size * cam.z).toFixed(1) + "px";
     }
@@ -657,8 +699,8 @@
       const born = now >= t.bornAt;
       if (born && !t.el.classList.contains("in")) t.el.classList.add("in");
 
-      let x = t.bx + Math.sin(time * t.speed + t.phase) * drift - mouse.sx * par * (t.depth + 0.3);
-      let y = t.by + Math.cos(time * t.speed * 0.8 + t.phase) * drift - mouse.sy * par * (t.depth + 0.3);
+      let x = t.bx + Math.sin(time * t.speed + t.phase) * drift - (mouse.sx + tsx) * par * (t.depth + 0.3);
+      let y = t.by + Math.cos(time * t.speed * 0.8 + t.phase) * drift - (mouse.sy + tsy) * par * (t.depth + 0.3);
 
       // Neighbours make room around the hovered image.
       if (hovered && hovered !== t) {
@@ -678,6 +720,7 @@
       // Screen position after zoom / pan.
       const sx = (t.x - W / 2) * cam.z + W / 2 + cam.x;
       const sy = (t.y - H / 2) * cam.z + H / 2 + cam.y;
+      const zs = cam.z / cam.drawnZ; // extra scale until the images are resized
 
       // 3D tilt toward the cursor on the hovered image.
       let trx = 0, try_ = 0;
@@ -685,6 +728,10 @@
         const w = t.size * cam.z, h = t.el.offsetHeight || w;
         trx = Math.max(-1, Math.min(1, (mouse.y - sy) / (h / 2))) * -10;
         try_ = Math.max(-1, Math.min(1, (mouse.x - sx) / (w / 2))) * 10;
+      }
+      if (tilt.active) {                                          // every image leans with the phone
+        const v = (0.8 + 0.2 * Math.sin(t.phase)) * tiltCfg.lean;  // each answers a little differently
+        trx += -tilt.sy * v; try_ += tilt.sx * v;
       }
       t.rx += (trx - t.rx) * 0.12;
       t.ry += (try_ - t.ry) * 0.12;
@@ -697,12 +744,12 @@
           const near = Math.max(0, 1 - Math.hypot(mouse.x - sx, mouse.y - sy) / airy.spotlight);
           a += (1 - a) * near * near * (3 - 2 * near);
         }
-        if (Math.abs(a - (t.a ?? -1)) > 0.01) { t.a = a; t.el.style.setProperty("--a", a.toFixed(2)); }
+        if (Math.abs(a - (t.a ?? -1)) > (phone ? 0.04 : 0.01)) { t.a = a; t.el.style.setProperty("--a", a.toFixed(2)); }
       }
 
       t.el.style.transform =
         `translate3d(${sx.toFixed(1)}px, ${sy.toFixed(1)}px, 0) translate(-50%, -50%) ` +
-        `perspective(800px) rotateX(${t.rx.toFixed(2)}deg) rotateY(${t.ry.toFixed(2)}deg) rotate(${t.rot}deg) scale(${t.s.toFixed(3)})`;
+        `perspective(800px) rotateX(${t.rx.toFixed(2)}deg) rotateY(${t.ry.toFixed(2)}deg) rotate(${t.rot}deg) scale(${(t.s * zs).toFixed(3)})`;
       if (t === hovered) t.el.style.zIndex = 500;
       else if (t.el.style.zIndex === "500") t.el.style.zIndex = 10 + Math.round(t.depth * 50);
     }
