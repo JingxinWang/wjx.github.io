@@ -374,22 +374,52 @@ function pickColumns() {
   return best;
 }
 
+// Phones: three columns with tight gaps and slim side margins, and the page scrolls.
+// The canvas stays fixed to the screen; the camera pans down as the page scrolls.
+const MOBILE_MAX_W = 720, MOBILE_COLS = 3, MOBILE_PAD_TOP = 76, MOBILE_PAD_BOTTOM = 60;
+const MOBILE_SPACING = 2.16;   // tighter gaps between spheres on phones
+const MOBILE_FILL_W = 0.97;    // share of the screen width the grid uses (small side margins)
+const scrollCam = { on: false, y0: 0, perPx: 0 };
+const spacer = document.createElement('div');
+spacer.className = 'scroll-spacer';
+document.body.appendChild(spacer);
+
 function layout() {
   const aspect = window.innerWidth / window.innerHeight;
-  const cols = pickColumns();
+  const mobile = window.innerWidth < MOBILE_MAX_W;
+  const cols = mobile ? MOBILE_COLS : pickColumns();
   const rows = Math.ceil(LETTERS.length / cols);
+  const sp = mobile ? MOBILE_SPACING : SPACING;
   spheres.forEach((s, i) => {
     const r = Math.floor(i / cols), c = i % cols;
-    s.home.set((c - (cols - 1) / 2) * SPACING, ((rows - 1) / 2 - r) * SPACING, 0);
+    s.home.set((c - (cols - 1) / 2) * sp, ((rows - 1) / 2 - r) * sp, 0);
     s.delay = r * 0.1 + c * 0.04;
   });
 
-  // fit camera so the grid fills the usable area
-  const gridW = cols * SPACING;
-  const gridH = rows * SPACING;
-  const vfov = THREE.MathUtils.degToRad(camera.fov);
-  const distH = (gridH / USABLE_H) / 2 / Math.tan(vfov / 2);
-  const distW = (gridW / USABLE_W) / 2 / (Math.tan(vfov / 2) * aspect);
+  const gridW = mobile ? (cols - 1) * sp + RADIUS * 2 : cols * sp;  // phones: measure edge to edge
+  const gridH = rows * sp;
+  const tanH = Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2);
+  document.documentElement.classList.toggle('scrolling', mobile);
+
+  if (mobile) {
+    // fit the width only; height becomes page scroll
+    const camZ = (gridW / MOBILE_FILL_W) / 2 / (tanH * aspect) + RADIUS * 0.15;
+    const perPx = (2 * camZ * tanH) / window.innerHeight;   // world units per CSS pixel at z = 0
+    const gridTop = gridH / 2;
+    scrollCam.on = true;
+    scrollCam.perPx = perPx;
+    scrollCam.y0 = gridTop + MOBILE_PAD_TOP * perPx - camZ * tanH;
+    spacer.style.height = `${Math.ceil(gridH / perPx + MOBILE_PAD_TOP + MOBILE_PAD_BOTTOM)}px`;
+    camera.position.set(0, scrollCam.y0 - window.scrollY * perPx, camZ);
+    camera.lookAt(0, camera.position.y, 0);
+    return;
+  }
+
+  // desktop / tablet: fit the whole grid on screen
+  scrollCam.on = false;
+  spacer.style.height = '0px';
+  const distH = (gridH / USABLE_H) / 2 / tanH;
+  const distW = (gridW / USABLE_W) / 2 / (tanH * aspect);
   camera.position.set(0, -SPACING * 0.04, Math.max(distH, distW) + RADIUS);
   camera.lookAt(0, -SPACING * 0.04, 0);
 }
@@ -406,7 +436,7 @@ function setPointer(e) {
   pointer.y = -(e.clientY / window.innerHeight) * 2 + 1;
   pointerInside = true;
 }
-window.addEventListener('pointermove', setPointer);
+window.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse') setPointer(e); });
 window.addEventListener('pointerleave', () => { pointerInside = false; });
 document.addEventListener('mouseleave', () => { pointerInside = false; });
 
@@ -434,12 +464,51 @@ function setFlip(s, on) {
 }
 
 // Mouse: hover to flip (handled in tick). Touch/pen has no hover, so a tap toggles.
+// A tap is a short press that didn't move; a scroll cancels the pointer and never counts.
+let tapStart = null;
 canvas.addEventListener('pointerdown', (e) => {
-  if (e.pointerType === 'mouse') return;
+  if (e.pointerType !== 'mouse') tapStart = { x: e.clientX, y: e.clientY, t: performance.now() };
+});
+canvas.addEventListener('pointercancel', () => { tapStart = null; });
+canvas.addEventListener('pointerup', (e) => {
+  if (e.pointerType === 'mouse' || !tapStart) return;
+  const moved = Math.hypot(e.clientX - tapStart.x, e.clientY - tapStart.y);
+  const quick = performance.now() - tapStart.t < 600;
+  tapStart = null;
+  if (moved > 10 || !quick) return;
   setPointer(e);
   const s = pick();
+  pointerInside = false;
   if (s) { setFlip(s, !s.flipped); s.away = -3; }
 });
+
+/* ---------- phone tilt (gyroscope) ---------- */
+// Tilting the phone makes every sphere lean and turn with it. The "neutral" angle slowly
+// follows how the phone is being held, so it only reacts to movement, not to posture.
+const tilt = { active: false, b: 0, g: 0, b0: null, g0: null, x: 0, y: 0 };
+function onOrientation(e) {
+  if (e.beta == null || e.gamma == null) return;
+  let b = e.beta, g = e.gamma;
+  const ang = (screen.orientation && screen.orientation.angle) || window.orientation || 0;
+  if (ang === 90) [b, g] = [-g, b]; else if (ang === -90 || ang === 270) [b, g] = [g, -b];
+  if (tilt.b0 === null) { tilt.b0 = b; tilt.g0 = g; }
+  tilt.b = b; tilt.g = g; tilt.active = true;
+}
+let tiltListening = false;
+function listenTilt() {
+  if (tiltListening) return;
+  tiltListening = true;
+  window.addEventListener('deviceorientation', onOrientation);
+}
+const D = window.DeviceOrientationEvent;
+if (D && typeof D.requestPermission === 'function') {
+  // iOS: permission can only be asked inside a user gesture, so ask on the first touch
+  window.addEventListener('touchend', () => {
+    D.requestPermission().then((r) => { if (r === 'granted') listenTilt(); }).catch(() => {});
+  }, { once: true });
+} else if (D) {
+  listenTilt(); // Android and others: no prompt needed
+}
 
 /* ---------- animation ---------- */
 const clock = new THREE.Clock();
@@ -457,6 +526,19 @@ function spring(x, v, target, k, d, dt) {
 function tick() {
   const dt = Math.min(clock.getDelta(), 1 / 30);
   const t = clock.elapsedTime;
+
+  if (tilt.active) {
+    const k = 1 - Math.exp(-dt / 3.5);                    // neutral drifts toward current pose
+    tilt.b0 += (tilt.b - tilt.b0) * k;
+    tilt.g0 += (tilt.g - tilt.g0) * k;
+    tilt.x = THREE.MathUtils.clamp((tilt.b - tilt.b0) / 22, -1, 1);
+    tilt.y = THREE.MathUtils.clamp((tilt.g - tilt.g0) / 22, -1, 1);
+  }
+
+  if (scrollCam.on) {
+    camera.position.y = scrollCam.y0 - window.scrollY * scrollCam.perPx;
+    camera.lookAt(0, camera.position.y, 0);
+  }
 
   pointerSmooth.lerp(pointerInside ? pointer : new THREE.Vector2(0, 0), 1 - Math.pow(0.0015, dt));
 
@@ -483,8 +565,13 @@ function tick() {
     const dy = pWorld.y - s.home.y;
     const dist = Math.hypot(dx, dy);
     const fall = 1 / (1 + dist * 0.35);
-    const targetRy = THREE.MathUtils.clamp(dx * 0.11, -0.45, 0.45) * (0.5 + fall);
-    const targetRx = THREE.MathUtils.clamp(-dy * 0.11, -0.45, 0.45) * (0.5 + fall);
+    let targetRy = THREE.MathUtils.clamp(dx * 0.11, -0.45, 0.45) * (0.5 + fall);
+    let targetRx = THREE.MathUtils.clamp(-dy * 0.11, -0.45, 0.45) * (0.5 + fall);
+    if (tilt.active) {
+      const v = 0.8 + 0.2 * Math.sin(s.phase);            // each sphere answers a little differently
+      targetRy = tilt.y * 0.75 * v;
+      targetRx = tilt.x * 0.75 * v;
+    }
     [s.ry, s.ryv] = spring(s.ry, s.ryv, targetRy, 30, 7, dt);
     [s.rx, s.rxv] = spring(s.rx, s.rxv, targetRx, 30, 7, dt);
 
@@ -516,8 +603,8 @@ function tick() {
     const scale = (0.0001 + s.appear) * (1 + s.hover * 0.035);
     s.holder.scale.setScalar(scale);
     s.holder.position.set(
-      s.home.x,
-      s.home.y + bob - (1 - s.appear) * 0.8,
+      s.home.x + tilt.y * 0.12,                            // a touch of parallax when tilting
+      s.home.y + bob - (1 - s.appear) * 0.8 - tilt.x * 0.08,
       s.home.z + lift
     );
     // shadow sits on a wall behind, below-right of the key light; softens as the ball lifts
