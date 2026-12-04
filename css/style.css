@@ -50,6 +50,21 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
   transition: filter .3s;
 }
 .tile.in { opacity: var(--a, 1); }
+/* Grey contour bands behind the cloud and islands (drawn by js/cloud.js) */
+.contours { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 1; pointer-events: none; opacity: 0; transition: opacity 1.6s .8s; }
+.contours.in { opacity: 1; }
+body.leaving .contours { opacity: 0; transition: opacity .3s; }
+/* Island names on the homepage (Art, Music...): click to zoom to that island. */
+.island-label {
+  position: absolute; left: 0; top: 0; z-index: 70; padding: 6px 8px;
+  background: none; border: 0; cursor: pointer; white-space: nowrap;
+  font: 500 11px/1 "Inter Tight", system-ui, sans-serif; letter-spacing: .2em; text-transform: uppercase;
+  color: var(--muted); opacity: 0; transition: opacity .8s, color .2s;
+}
+.island-label.in { opacity: 1; }
+.island-label:hover, .island-label:focus-visible { color: var(--fg); }
+.stage.has-hover .island-label { opacity: .25; }
+body.leaving .island-label { opacity: 0; }
 .stage .tile.is-hover { opacity: 1; }
 .tile.out { opacity: .07 !important; pointer-events: none; filter: grayscale(1); }
 

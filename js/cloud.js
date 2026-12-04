@@ -168,17 +168,51 @@
 
   // Each image at least once, then repeats (picked at random) until the requested count.
   // In edit mode removed images still show (faded) so they can be restored.
-  const pairs = P.flatMap(p => cloudImages(p).filter(src => editMode || !isHidden(src)).map(src => ({ p, src })));
-  if (!pairs.length) pairs.push(...P.map(p => ({ p, src: p.cover })));
-  const count = Math.max(S.tiles || 60, pairs.length);
-  while (pairs.length < count) pairs.push(pairs[(Math.random() * pairs.length) | 0]);
+  const all = P.flatMap(p => cloudImages(p).filter(src => editMode || !isHidden(src)).map(src => ({ p, src })));
+  if (!all.length) all.push(...P.map(p => ({ p, src: p.cover })));
+
+  /* Islands (SITE.islands in config.js, false = one big logo cloud as before):
+     the logo in the middle holds a loose mix of images, and each category (Art, Music...) gets its
+     own randomly shaped island around it, just off screen. Zoom all the way out to see everything. */
+  const islandsCfg = S.islands === false ? null
+    : { logoTiles: 130, logoFill: 0.85, islandArea: [1 / 5, 1 / 3], smallArea: [1 / 14, 1 / 9], fill: 0.7, gap: 2, smallIslands: 3, smallSize: [6, 14], labels: false, mixed: true, islands: 4, ...(S.islands || {}) };
+  const groupOf = p => p.category || "Other";
+  let pairs;
+  if (islandsCfg) {
+    // Islands: every image exactly once, no repeats (the logo cloud may repeat images).
+    // The small islands take their images first, the big islands share out the rest.
+    // mixed: true = images are shuffled across the big islands; false = one island per category.
+    const seen = new Set();
+    const pool = all.filter(x => !seen.has(x.src) && seen.add(x.src)).sort(() => Math.random() - 0.5);
+    pairs = [];
+    for (let k = 0; k < islandsCfg.smallIslands; k++) {
+      const n = Math.min(pool.length, Math.round(rand(...islandsCfg.smallSize)));
+      pool.splice(0, n).forEach(x => pairs.push({ ...x, group: "~" + k }));
+    }
+    if (islandsCfg.mixed) {
+      const w = Array.from({ length: islandsCfg.islands }, () => rand(1, 2.2));   // some islands get more images
+      const sum = w.reduce((a, b) => a + b, 0);
+      pool.forEach(x => {
+        let r = Math.random() * sum, k = 0;
+        while (k < w.length - 1 && (r -= w[k]) > 0) k++;
+        pairs.push({ ...x, group: "#" + k });
+      });
+    } else pool.forEach(x => pairs.push({ ...x, group: groupOf(x.p) }));
+    const mix = all.slice().sort(() => Math.random() - 0.5);
+    for (let i = 0; i < islandsCfg.logoTiles; i++) pairs.push({ ...mix[i % mix.length], group: "logo" });
+  } else {
+    pairs = all.map(x => ({ ...x, group: "logo" }));
+    const count = Math.max(S.tiles || 60, pairs.length);
+    while (pairs.length < count) pairs.push(pairs[(Math.random() * pairs.length) | 0]);
+  }
 
   const tiles = [];
-  for (const { p, src: full } of pairs) {
+  for (const { p, src: full, group } of pairs) {
     const src = thumb(full);
 
     const a = document.createElement("a");
     a.className = "tile";
+    a.dataset.group = group;   // "logo", a category (Art...), or "~0".."~2" for the small unthemed islands
     a.href = projectUrl(p);
     if (p.link) { a.target = "_self"; }
     a.innerHTML = `<img src="${esc(src)}" alt="${esc(p.title)}" decoding="async" draggable="false">`;
@@ -186,7 +220,7 @@
     stage.appendChild(a);
 
     tiles.push({
-      el: a, p, src, full, r: Math.random(),
+      el: a, p, src, full, group, r: Math.random(),
       x: innerWidth / 2, y: innerHeight / 2, bx: innerWidth / 2, by: innerHeight / 2,
       size: 0, s: 0, rx: 0, ry: 0,
       depth: Math.random(), phase: rand(0, 6.283), speed: rand(0.25, 0.6),
@@ -213,8 +247,176 @@
   let shapeSpec = S.shape || "circle";
   let layoutToken = 0;
 
+  // Place a group of tiles inside a region (a grid mask with its distance-to-edge field).
+  // Biggest wanted sizes first, each looking for the most open spot it fits in.
+  function placeIn(list, rg, base) {
+    const variety = S.sizeVariety ?? 1;
+    const minSize = Math.max(22, base * 0.32);
+    const order = list.map(t => {
+      const w = weightOf(t);
+      const auto = w === 1 ? 1 + variety * (Math.pow(t.r, 1.6) * 1.1 - 0.35) : 1;
+      return { t, w, want: base * auto * w };
+    }).sort((a, b) => b.want - a.want);
+    const placed = [];
+    for (const { t, w, want } of order) {
+      let best = null, bestScore = -Infinity;
+      for (let k = 0; k < 40; k++) {
+        const ci = rg.cells[(Math.random() * rg.cells.length) | 0];
+        const gx = ci % rg.gw, gy = (ci / rg.gw) | 0;
+        const x = rg.ox + (gx + Math.random()) * rg.cell, y = rg.oy + (gy + Math.random()) * rg.cell;
+        const size = Math.max(minSize * Math.min(1, w), Math.min(want, rg.dist[ci] * rg.cell * 2.9 * Math.max(1, w)));
+        let gap = Infinity;
+        for (const q of placed) gap = Math.min(gap, Math.hypot(x - q.x, y - q.y) - (size + q.size) * 0.5);
+        const core = w > 1 ? rg.dist[ci] * rg.cell * 1.5 * w : 0;
+        const score = (gap === Infinity ? core : gap + core) + size * 0.15;
+        if (score > bestScore) { bestScore = score; best = { x, y, size }; }
+      }
+      t.bx = best.x; t.by = best.y; t.size = best.size;
+      t.el.dataset.weight = w === 1 ? "" : w;
+      t.weightNow = w;
+      placed.push(best);
+    }
+  }
+  function regionOf(mask, gw, gh, cell, ox, oy) {
+    const cells = [];
+    for (let i = 0; i < mask.length; i++) if (mask[i]) cells.push(i);
+    return { cells, gw, gh, cell, ox, oy, dist: distanceField(mask, gw, gh), area: cells.length * cell * cell };
+  }
+
+  // Each island keeps its random outline for the whole visit (also after a window resize).
+  const blobShapes = {};
+  function blobShape(key) {
+    return blobShapes[key] ||= {
+      waves: [[2, rand(0.14, 0.3), rand(0, 6.3)], [3, rand(0.1, 0.2), rand(0, 6.3)], [4, rand(0.04, 0.1), rand(0, 6.3)], [7, rand(0.02, 0.05), rand(0, 6.3)]],
+      stretch: rand(0.8, 1.25), turn: rand(0, 6.3),
+      satellites: Array.from({ length: 1 + ((Math.random() * 3) | 0) }, () => ({ a: rand(0, 6.3), d: rand(1.0, 1.3), r: rand(0.22, 0.38) }))
+    };
+  }
+  // An island-like blob of radius ~R around (cx, cy), with a couple of small islets beside it.
+  function blobRegion(key, cx, cy, R) {
+    const b = blobShape(key), ext = R * 1.75, n = 90, cell = ext * 2 / n;
+    const mask = new Uint8Array(n * n);
+    const c = Math.cos(b.turn), s = Math.sin(b.turn);
+    for (let gy = 0; gy < n; gy++) for (let gx = 0; gx < n; gx++) {
+      const px = -ext + (gx + 0.5) * cell, py = -ext + (gy + 0.5) * cell;
+      let x = (px * c + py * s) / b.stretch, y = (-px * s + py * c) * b.stretch;
+      const r = Math.hypot(x, y), th = Math.atan2(y, x);
+      let edge = 1; for (const [k, amp, ph] of b.waves) edge += amp * Math.sin(k * th + ph);
+      let inside = r < R * edge;
+      for (const sat of b.satellites) if (!inside) inside = Math.hypot(x - Math.cos(sat.a) * R * sat.d, y - Math.sin(sat.a) * R * sat.d) < R * sat.r;
+      mask[gy * n + gx] = inside ? 1 : 0;
+    }
+    return regionOf(mask, n, n, cell, cx - ext, cy - ext);
+  }
+
+  const world = { hw: 0, hh: 0 };   // how far the content reaches from the screen centre
+  window.CLOUD_WORLD = world;
+  const islandLabels = {};
+  let islandList = [];
+
+  async function layoutIslands(spec, intro, token) {
+    const W = innerWidth, H = innerHeight, mobile = W < 720, I = islandsCfg;
+    // The logo, a little smaller than before, in the middle of the screen.
+    const box = mobile ? { x: W * 0.1, y: H * 0.2, w: W * 0.8, h: H * 0.6 } : { x: W * 0.22, y: H * 0.15, w: W * 0.56, h: H * 0.72 };
+    const gw = 220, gh = Math.max(40, Math.round(gw * H / W)), cell = W / gw;
+    const mask = await rasterize(spec, gw, gh, { x: box.x / cell, y: box.y / cell, w: box.w / cell, h: box.h / cell });
+    if (token !== layoutToken) return false;
+    const logoRg = regionOf(mask, gw, gh, cell, 0, 0);
+    if (!logoRg.cells.length) return false;
+    const logoTiles = tiles.filter(t => t.group === "logo");
+    const u = Math.sqrt(logoRg.area / Math.max(1, logoTiles.length)) * 1.4 * I.logoFill * (S.tileSize || 1);
+    placeIn(logoTiles, logoRg, u);
+
+    // Islands huddle around the logo at random angles (not evenly spaced), as close as they fit.
+    const groups = [...new Set(tiles.map(t => t.group).filter(g => g !== "logo"))];
+    const lb = { x: Infinity, y: Infinity, r: -Infinity, b: -Infinity };   // area the logo cloud covers
+    for (const t of logoTiles) { lb.x = Math.min(lb.x, t.bx - t.size / 2); lb.r = Math.max(lb.r, t.bx + t.size / 2); lb.y = Math.min(lb.y, t.by - t.size / 2); lb.b = Math.max(lb.b, t.by + t.size / 2); }
+    // How big the logo cloud looks (the oval it fills), not just the thin swallow outline.
+    const logoArea = (lb.r - lb.x) * (lb.b - lb.y) * Math.PI / 4;
+    // Island size from the logo cloud's area: themed islands 1/5 to 1/3 of it (more images = bigger),
+    // the small unthemed ones much less. Images on each island are sized to fit its area.
+    const counts = groups.filter(g => !g.startsWith("~")).map(g => tiles.filter(t => t.group === g).length);
+    const nMin = Math.min(...counts), nMax = Math.max(...counts);
+    const isl = groups.map(g => {
+      const list = tiles.filter(t => t.group === g);
+      const [lo, hi] = g.startsWith("~") ? I.smallArea : I.islandArea;
+      const f = g.startsWith("~") ? Math.random() : nMax > nMin ? (list.length - nMin) / (nMax - nMin) : 0.5;
+      const R = Math.sqrt(logoArea * (lo + (hi - lo) * f) / Math.PI);
+      let ang = blobShape(g).turn;
+      if (mobile) ang = Math.atan2(Math.sin(ang), Math.cos(ang) * 0.4);   // tall screen: mostly above and below the logo
+      const reach = Math.hypot(box.w * Math.cos(ang), box.h * Math.sin(ang)) * 0.4;
+      return { g, list, R, cx: W / 2 + Math.cos(ang) * reach, cy: H / 2 + Math.sin(ang) * reach };
+    });
+    // Push islands apart and off the logo's images until nothing overlaps.
+    for (let it = 0; it < 160; it++) {
+      for (const a of isl) {
+        for (const b of isl) if (a !== b) {
+          const ex = a.cx - b.cx, ey = a.cy - b.cy, e = Math.hypot(ex, ey) || 1, gap = (a.R + b.R) * 1.3 + u * I.gap;
+          if (e < gap) { a.cx += ex / e * (gap - e) * 0.3; a.cy += ey / e * (gap - e) * 0.3; }
+        }
+        // The logo always wins: the island is pushed clear of the area the logo cloud covers
+        // (its outer box, so islands never sit in the hollows between the wings).
+        const nx = Math.max(lb.x, Math.min(lb.r, a.cx)), ny = Math.max(lb.y, Math.min(lb.b, a.cy));
+        let dx = a.cx - nx, dy = a.cy - ny, d = Math.hypot(dx, dy);
+        if (mobile && d >= 1 && Math.abs(dx) > Math.abs(dy) && a.cy > lb.y && a.cy < lb.b) { dx = 0; dy = a.cy < (lb.y + lb.b) / 2 ? -1 : 1; d = -Math.min(a.cy - lb.y, lb.b - a.cy); }   // phones: go above / below
+        if (d < 1) {                                  // centre inside the box: head out the nearest side
+          const out = [...(mobile ? [] : [[lb.x - a.cx, 0], [lb.r - a.cx, 0]]), [0, lb.y - a.cy], [0, lb.b - a.cy]].sort((p, q) => Math.hypot(...p) - Math.hypot(...q))[0];
+          dx = out[0]; dy = out[1]; d = -Math.hypot(...out);
+        }
+        const len = Math.hypot(dx, dy) || 1, need = a.R * 1.3 + u * I.gap;
+        if (d < need) { a.cx += dx / len * (need - d); a.cy += dy / len * (need - d); }
+      }
+    }
+    for (const a of isl) {
+      const rg = blobRegion(a.g, a.cx, a.cy, a.R);
+      placeIn(a.list, rg, Math.min(u, Math.sqrt(rg.area / a.list.length) * 1.4 * I.fill) * (S.tileSize || 1));
+      a.top = Math.min(...a.list.map(t => t.by - t.size / 2));
+      if (I.labels && !a.g.startsWith("~") && !islandLabels[a.g]) {   // names are off unless islands.labels: true
+        const b = document.createElement("button");
+        b.type = "button"; b.className = "island-label"; b.textContent = a.g;
+        b.addEventListener("click", () => focusIsland(a.g));
+        stage.appendChild(b); islandLabels[a.g] = b;
+      }
+    }
+    islandList = isl;
+
+    // How far everything reaches, so the furthest zoom-out shows it all.
+    let hw = W / 2, hh = H / 2;
+    for (const t of tiles) { hw = Math.max(hw, Math.abs(t.bx - W / 2) + t.size * 0.6); hh = Math.max(hh, Math.abs(t.by - H / 2) + t.size * 0.6); }
+    for (const a of isl) hh = Math.max(hh, Math.abs(a.top - 40 - H / 2));
+    world.hw = hw + 30; world.hh = hh + 30;
+    zMin = Math.min(zMinBase, W / 2 / world.hw, (H / 2 - 50) / world.hh);
+    return box;
+  }
+  // Click an island's name: zoom to that island.
+  function focusIsland(g) {
+    const a = islandList.find(x => x.g === g); if (!a) return;
+    if (typeof dwellOff === "function") dwellOff();
+    const W = innerWidth, H = innerHeight;
+    cam.tz = clampZ(Math.min(W, H) * 0.85 / (a.R * 3));
+    cam.tx = -(a.cx - W / 2) * cam.tz; cam.ty = -(a.cy - H / 2) * cam.tz;
+    clampPan();
+  }
+
   async function layout(spec, intro) {
     const token = ++layoutToken;
+    if (islandsCfg) {
+      const box = await layoutIslands(spec, intro, token);
+      if (!box) return;
+      cam.drawnZ = -1;
+      buildContours();
+      if (intro) {
+        const now = performance.now(), cx = innerWidth / 2, cy = innerHeight / 2;
+        tiles.forEach(t => {
+          const d = Math.min(1.6, Math.hypot(t.bx - cx, t.by - cy) / Math.hypot(box.w, box.h));
+          if (t.group === "logo") { t.x = cx + (t.bx - cx) * 0.15; t.y = cy + (t.by - cy) * 0.15; }
+          else { t.x = t.bx; t.y = t.by; }
+          t.bornAt = now + (reduceMotion ? 0 : 150 + d * 1300 + Math.random() * 350);
+        });
+        setTimeout(() => Object.values(islandLabels).forEach(b => b.classList.add("in")), reduceMotion ? 0 : 1600);
+      }
+      return;
+    }
     const W = innerWidth, H = innerHeight;
     const mobile = W < 720;
     const box = { x: W * (mobile ? 0.04 : 0.1), y: H * (mobile ? 0.17 : 0.12), w: W * (mobile ? 0.92 : 0.8), h: H * (mobile ? 0.72 : 0.78) };
@@ -271,6 +473,79 @@
         t.bornAt = now + (reduceMotion ? 0 : 150 + d * 1300 + Math.random() * 350);
       });
     }
+  }
+
+  /* ---------- contour layer ----------
+     Grey, semi-transparent bands behind the logo cloud and the islands, like the contour lines of a
+     map: the denser the images, the more bands stack up, and where two areas come close their bands
+     melt together. SITE.contours in config.js (false = off). */
+  const contourCfg = S.contours === false || editMode ? null
+    : { color: "#8c8c8c", opacity: 0.09, levels: [0.25, 0.8, 1.8, 3.2, 5], spread: 1.1, lines: 0.6, ...(S.contours || {}) };
+  const contour = { img: null, x0: 0, y0: 0, w: 0, h: 0 };
+  const contourCv = contourCfg ? document.createElement("canvas") : null;
+  if (contourCv) { contourCv.className = "contours"; stage.prepend(contourCv); }
+  function buildContours() {
+    if (!contourCfg) return;
+    const list = tiles.filter(t => t.size > 0);
+    if (!list.length) return;
+    const sp = contourCfg.spread;
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (const t of list) {
+      const r = t.size * sp * 3.2;
+      x0 = Math.min(x0, t.bx - r); x1 = Math.max(x1, t.bx + r); y0 = Math.min(y0, t.by - r); y1 = Math.max(y1, t.by + r);
+    }
+    let cell = 4;
+    while (((x1 - x0) / cell) * ((y1 - y0) / cell) > 700000) cell *= 1.25;   // keep it quick on phones
+    const gw = Math.ceil((x1 - x0) / cell), gh = Math.ceil((y1 - y0) / cell);
+    const f = new Float32Array(gw * gh);
+    // Each image adds a soft bump; the bumps add up, so nearby clusters merge.
+    for (const t of list) {
+      const sg = t.size * sp / cell, r = Math.ceil(sg * 3), k = 1 / (2 * sg * sg);
+      const cx = (t.bx - x0) / cell, cy = (t.by - y0) / cell;
+      const ga = Math.max(0, Math.floor(cx - r)), gb = Math.min(gw - 1, Math.ceil(cx + r));
+      for (let gy = Math.max(0, Math.floor(cy - r)), ye = Math.min(gh - 1, Math.ceil(cy + r)); gy <= ye; gy++) {
+        const dy2 = (gy + 0.5 - cy) ** 2, row = gy * gw;
+        for (let gx = ga; gx <= gb; gx++) {
+          const d2 = (gx + 0.5 - cx) ** 2 + dy2;
+          if (d2 < r * r) f[row + gx] += Math.exp(-d2 * k);
+        }
+      }
+    }
+    // Each level is one band: filled, plus a slightly darker rim (the contour line).
+    const c = document.createElement("canvas"); c.width = gw; c.height = gh;
+    const g = c.getContext("2d"), im = g.createImageData(gw, gh), d = im.data;
+    const hex = contourCfg.color.replace("#", ""), rgb = [0, 2, 4].map(i => parseInt(hex.slice(i, i + 2), 16));
+    const lv = contourCfg.levels, op = contourCfg.opacity, ln = contourCfg.lines;
+    for (let i = 0; i < f.length; i++) {
+      const v = f[i]; if (v < lv[0] * 0.8) continue;
+      let a = 0;
+      for (const L of lv) {
+        const e = L * 0.06;
+        if (v > L + e) a += op;
+        else if (v > L - e) { const s = (v - L + e) / (2 * e); a += op * s * s * (3 - 2 * s) + op * ln * (1 - Math.abs(s - 0.5) * 2); }
+      }
+      const j = i * 4; d[j] = rgb[0]; d[j + 1] = rgb[1]; d[j + 2] = rgb[2]; d[j + 3] = Math.min(255, a * 255);
+    }
+    g.putImageData(im, 0, 0);
+    Object.assign(contour, { img: c, x0, y0, w: gw * cell, h: gh * cell });
+    contourCv.classList.add("in");
+  }
+  let contourDpr = 1;
+  function sizeContours() {
+    if (!contourCv) return;
+    contourDpr = Math.min(matchMedia("(pointer: coarse)").matches ? 1.25 : 2, devicePixelRatio || 1);
+    contourCv.width = innerWidth * contourDpr; contourCv.height = innerHeight * contourDpr;
+    contour.dz = NaN;   // redraw on the next frame
+  }
+  sizeContours(); addEventListener("resize", sizeContours);
+  function drawContours(W, H) {
+    if (!contour.img) return;
+    const g = contourCv.getContext("2d");
+    g.setTransform(contourDpr, 0, 0, contourDpr, 0, 0);
+    g.clearRect(0, 0, W, H);
+    g.imageSmoothingEnabled = true; g.imageSmoothingQuality = "high";
+    const x = (contour.x0 - W / 2) * cam.z + W / 2 + cam.x, y = (contour.y0 - H / 2) * cam.z + H / 2 + cam.y;
+    g.drawImage(contour.img, x, y, contour.w * cam.z, contour.h * cam.z);
   }
 
   /* ---------- interaction ---------- */
@@ -486,15 +761,22 @@
   addEventListener("resize", () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => layout(shapeSpec, false), 150); });
 
   /* ---------- zoom (mouse wheel) + drag to move ---------- */
-  const zMin = S.zoom?.min ?? 0.6, zMax = S.zoom?.max ?? 4;
+  // zMin shrinks further when there are islands, so the furthest zoom-out shows everything.
+  const zMinBase = S.zoom?.min ?? 0.6, zMax = S.zoom?.max ?? 4;
+  let zMin = zMinBase;
   const cam = { z: 1, tz: 1, x: 0, y: 0, tx: 0, ty: 0, drawnZ: 0, touching: 0 };
   const phone = matchMedia("(pointer: coarse)").matches;
   window.CLOUD_CAM = cam; // the ant background (js/ants.js) follows this camera at a distance
   const clampZ = z => Math.min(zMax, Math.max(zMin, z));
   // Keep the cloud from being dragged off screen.
   function clampPan() {
-    const mx = Math.max(0, innerWidth / 2 * (cam.tz - 1) + innerWidth * 0.1 * Math.min(1, cam.tz - 1));
-    const my = Math.max(0, innerHeight / 2 * (cam.tz - 1) + innerHeight * 0.1 * Math.min(1, cam.tz - 1));
+    let mx = Math.max(0, innerWidth / 2 * (cam.tz - 1) + innerWidth * 0.1 * Math.min(1, cam.tz - 1));
+    let my = Math.max(0, innerHeight / 2 * (cam.tz - 1) + innerHeight * 0.1 * Math.min(1, cam.tz - 1));
+    // With islands, the visitor can also drag over to them.
+    if (islandsCfg && world.hw) {
+      mx = Math.max(mx, world.hw * cam.tz - innerWidth / 2 + 40);
+      my = Math.max(my, world.hh * cam.tz - innerHeight / 2 + 40);
+    }
     cam.tx = Math.min(mx, Math.max(-mx, cam.tx));
     cam.ty = Math.min(my, Math.max(-my, cam.ty));
   }
@@ -752,6 +1034,17 @@
         `perspective(800px) rotateX(${t.rx.toFixed(2)}deg) rotateY(${t.ry.toFixed(2)}deg) rotate(${t.rot}deg) scale(${(t.s * zs).toFixed(3)})`;
       if (t === hovered) t.el.style.zIndex = 500;
       else if (t.el.style.zIndex === "500") t.el.style.zIndex = 10 + Math.round(t.depth * 50);
+    }
+    if (contourCv && (cam.z !== contour.dz || cam.x !== contour.dx || cam.y !== contour.dy || contour.dirty !== contour.img)) {
+      contour.dz = cam.z; contour.dx = cam.x; contour.dy = cam.y; contour.dirty = contour.img;
+      drawContours(W, H);
+    }
+    // Island names sit above their island and follow the zoom, but keep their text size.
+    for (const a of islandList) {
+      const el = islandLabels[a.g]; if (!el) continue;
+      const lx = (a.cx - W / 2) * cam.z + W / 2 + cam.x - (mouse.sx + tsx) * par * 0.3;
+      const ly = (a.top - 10 - H / 2) * cam.z + H / 2 + cam.y - (mouse.sy + tsy) * par * 0.3;
+      el.style.transform = `translate3d(${lx.toFixed(1)}px, ${ly.toFixed(1)}px, 0) translate(-50%, -100%)`;
     }
     requestAnimationFrame(frame);
   }
