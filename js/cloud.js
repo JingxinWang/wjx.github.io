@@ -557,8 +557,11 @@
 
   /* ---------- interaction ---------- */
   // No text/image selection or link dragging while dragging the cloud (some browsers ignore the CSS).
-  stage.addEventListener("selectstart", e => e.preventDefault());
-  stage.addEventListener("dragstart", e => e.preventDefault());
+  // The whole homepage: a selection can also start on the header or the page edge and spread over the images.
+  document.addEventListener("selectstart", e => { if (!e.target.closest?.("input, textarea")) e.preventDefault(); });
+  document.addEventListener("dragstart", e => e.preventDefault());
+  // Pressing the mouse on the cloud never starts a selection (the drag still works, clicks still open projects).
+  stage.addEventListener("mousedown", e => { if (e.button === 0) e.preventDefault(); });
   const mouse = { x: innerWidth / 2, y: innerHeight / 2, sx: 0, sy: 0 };
   let hovered = null, filter = null;
 
@@ -817,7 +820,7 @@
     addEventListener("pointermove", e => {
       if (!drag) return;
       const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
-      if (!dragged && Math.hypot(dx, dy) > 6) { dragged = true; stage.classList.add("dragging"); setHover(null); }
+      if (!dragged && Math.hypot(dx, dy) > 6) { dragged = true; stage.classList.add("dragging"); setHover(null); getSelection()?.removeAllRanges(); }
       if (dragged) { cam.tx = drag.tx + dx; cam.ty = drag.ty + dy; clampPan(); }
     });
     addEventListener("pointerup", () => { drag = null; stage.classList.remove("dragging"); });
