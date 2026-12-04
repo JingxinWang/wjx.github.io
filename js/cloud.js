@@ -175,7 +175,7 @@
      the logo in the middle holds a loose mix of images, and each category (Art, Music...) gets its
      own randomly shaped island around it, just off screen. Zoom all the way out to see everything. */
   const islandsCfg = S.islands === false ? null
-    : { logoTiles: 130, logoFill: 0.85, islandArea: [1 / 5, 1 / 3], smallArea: [1 / 14, 1 / 9], fill: 0.7, gap: 2, smallIslands: 3, smallSize: [6, 14], labels: false, mixed: true, islands: 4, ...(S.islands || {}) };
+    : { logoTiles: 130, logoFill: 0.85, islandArea: [1 / 5, 1 / 3], smallArea: [1 / 14, 1 / 9], fill: 0.7, gap: 2, smallIslands: 3, smallSize: [6, 14], labels: false, mixed: true, islands: 4, zoomOut: 0.5, ...(S.islands || {}) };
   const groupOf = p => p.category || "Other";
   let pairs;
   if (islandsCfg) {
@@ -388,7 +388,10 @@
     for (const t of tiles) { hw = Math.max(hw, Math.abs(t.bx - W / 2) + t.size * 0.6); hh = Math.max(hh, Math.abs(t.by - H / 2) + t.size * 0.6); }
     for (const a of isl) hh = Math.max(hh, Math.abs(a.top - 40 - H / 2));
     world.hw = hw + 30; world.hh = hh + 30;
-    zMin = Math.min(zMinBase, W / 2 / world.hw, (H / 2 - 50) / world.hh);
+    // zoomOut: how far out the visitor can zoom, as a share of the way to the full overview
+    // (1 = everything fits on screen, 0.5 = half as far).
+    const fit = Math.min(zMinBase, W / 2 / world.hw, (H / 2 - 50) / world.hh);
+    zMin = 1 - (1 - fit) * Math.max(0, Math.min(1, I.zoomOut ?? 1));
     return box;
   }
   // Click an island's name: zoom to that island.

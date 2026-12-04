@@ -26,6 +26,7 @@ window.SITE = {
      islands: false = 回到一个大 LOGO 云（上面的 tiles 数量会生效） */
   islands: {
     logoTiles: 130,      // LOGO 云里的图片数量（从所有图片里随机抽）
+    zoomOut: 0.5,        // 最多能缩小多少：1 = 缩到能看到全貌，0.5 = 只能缩一半
     mixed: true,         // true = 图片随机混在各个岛上；false = 每个分类（Art、Music…）一个岛
     islands: 4,          // 大岛的数量（mixed: true 时）
     logoFill: 0.85,      // LOGO 云的密度，小 = 更稀疏
