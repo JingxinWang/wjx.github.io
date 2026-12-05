@@ -1,7 +1,7 @@
 /* Fonts (free, OFL): Inter for the page, Cinzel for the engraved letters, from Google Fonts. */
 
 :root {
-  --paper: #ffffff;
+  --paper: #cccccc;   /* 20% grey */
   --ink: #0d0f12;
   --gold: #8c7246;
   --gold-dim: rgba(13, 15, 18, 0.5);
@@ -22,7 +22,7 @@ html, body {
 .bg {
   position: fixed; inset: 0;
   background:
-    radial-gradient(ellipse 80% 70% at 50% 45%, #ffffff 0%, #fbfcfd 60%, #eef1f4 100%);
+    var(--paper);
 }
 
 #stage {
@@ -100,7 +100,7 @@ html, body {
 .loader {
   position: fixed; inset: 0;
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px;
-  background: #c9cbce;   /* same grey as the studio backdrop */
+  background: var(--paper);
   z-index: 10;
   transition: opacity 1.2s ease, visibility 1.2s;
 }

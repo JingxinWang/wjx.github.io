@@ -136,10 +136,11 @@ const camera = new THREE.PerspectiveCamera(28, window.innerWidth / window.innerH
 
 const pmrem = new THREE.PMREMGenerator(renderer);
 scene.environment = pmrem.fromScene(makeStudio(), 0.0).texture;
-// the same studio the spheres reflect is also the backdrop
-scene.background = scene.environment;
-scene.backgroundBlurriness = 0.0;
+
 scene.environmentIntensity = 1.0;
+// flat 20% grey backdrop (#cccccc); the studio above only lights and reflects
+const BACKDROP = 0xcccccc;
+scene.background = new THREE.Color(BACKDROP);
 
 // Mid-grey studio with bright softboxes: polished stone keeps its own colour and
 // shows crisp window highlights, like a product shot.
