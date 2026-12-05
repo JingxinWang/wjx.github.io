@@ -141,8 +141,8 @@ const pmrem = new THREE.PMREMGenerator(renderer);
 scene.environment = pmrem.fromScene(makeStudio(), 0.0).texture;
 
 scene.environmentIntensity = 1.0;
-// flat 20% grey backdrop (#cccccc); the studio above only lights and reflects
-const BACKDROP = 0xcccccc;
+// flat 12% grey backdrop (#e0e0e0); the studio above only lights and reflects
+const BACKDROP = 0xe0e0e0;
 scene.background = new THREE.Color(BACKDROP);
 
 // Mid-grey studio with bright softboxes: polished stone keeps its own colour and
