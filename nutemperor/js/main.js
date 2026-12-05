@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 
 /* =========================================================================
-   NUTEMPEROR — 26 engraved spheres
+   NUTEMPEROR — 78 engraved spheres (A–Z three times)
    Front: polished/scratched metal. Click: the sphere flips and shows its
    letter engraved (displaced + normal-perturbed) into the back face.
    ========================================================================= */
@@ -9,42 +9,114 @@ import * as THREE from 'three';
 const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
 const FONT_STACK = '"Cinzel", "Times New Roman", serif';
 
-// One natural stone per letter, A→Z (Poliigon Mega Pack marbles & granites, in assets/textures).
-// Nature theme, two families alternating:
-//  - polished stones (Poliigon marbles/granites): calacatta, rosso, onyx, verde, emperador, terrazzo…
-//  - raw, bumpy surfaces with real displacement: sand ripples, river pebbles, moss on stone,
-//    cracked earth, coral, gravel, terracotta… (Poliigon Ground + CGAxis Clay/Organic)
+// 78 spheres: A–Z three times over. Textures live in assets/tex (512 px, Poliigon + CGAxis).
 // rep  = how many times the texture wraps around the sphere (higher = finer pattern)
 // env  = reflection strength
-// disp = displacement depth (sphere radius = 1); omit for polished stone
-const MATERIALS = [
-  /* A */ { key: 'calacatta',     rep: 3, env: 1.0 },
-  /* B */ { key: 'sand_ripple',   rep: 2, env: 0.8, disp: 0.07 },
-  /* C */ { key: 'rosso_granite', rep: 2, env: 1.0 },
-  /* D */ { key: 'moss_stone',    rep: 2, env: 0.7, disp: 0.10 },
-  /* E */ { key: 'nero_marquina', rep: 3, env: 1.1 },
-  /* F */ { key: 'coral',         rep: 3, env: 0.8, disp: 0.06 },
-  /* G */ { key: 'honey_onyx',    rep: 3, env: 1.0 },
-  /* H */ { key: 'river_pebble',  rep: 3, env: 0.9, disp: 0.08 },
-  /* I */ { key: 'blue_granite',  rep: 2, env: 1.0 },
-  /* J */ { key: 'cracked_earth', rep: 2, env: 0.7, disp: 0.06 },
-  /* K */ { key: 'verde_alpi',    rep: 3, env: 1.1 },
-  /* L */ { key: 'flow_clay',     rep: 2, env: 0.9, disp: 0.07 },
-  /* M */ { key: 'rosa',          rep: 3, env: 1.0 },
-  /* N */ { key: 'gravel',        rep: 2, env: 0.8, disp: 0.09 },
-  /* O */ { key: 'emperador',     rep: 3, env: 1.0 },
-  /* P */ { key: 'terracotta',    rep: 2, env: 0.7, disp: 0.06 },
-  /* Q */ { key: 'bardiglio',     rep: 3, env: 1.0 },
-  /* R */ { key: 'cracked_mud',   rep: 2, env: 0.7, disp: 0.07 },
-  /* S */ { key: 'lilac',         rep: 3, env: 1.0 },
-  /* T */ { key: 'verde_ubatuba', rep: 2, env: 1.0 },
-  /* U */ { key: 'sage_crackle',  rep: 2, env: 0.7, disp: 0.06 },
-  /* V */ { key: 'terrazzo',      rep: 3, env: 1.0 },
-  /* W */ { key: 'white_plaster', rep: 2, env: 0.8, disp: 0.06 },
-  /* X */ { key: 'grigio',        rep: 3, env: 1.0 },
-  /* Y */ { key: 'pink_gneiss',   rep: 3, env: 1.0 },
-  /* Z */ { key: 'breccia',       rep: 3, env: 1.0 },
+// disp = displacement depth (sphere radius = 1); omit for smooth surfaces
+// tint = colour multiplied over the texture (tinted chrome, glossy paint)
+// coat = clear lacquer on top (glossy paint)
+
+// the first set: natural stone and raw ground
+const ORIGINAL = [
+  { key: 'calacatta',     rep: 3, env: 1.0 },
+  { key: 'sand_ripple',   rep: 2, env: 0.8, disp: 0.07 },
+  { key: 'rosso_granite', rep: 2, env: 1.0 },
+  { key: 'moss_stone',    rep: 2, env: 0.7, disp: 0.10 },
+  { key: 'nero_marquina', rep: 3, env: 1.1 },
+  { key: 'coral',         rep: 3, env: 0.8, disp: 0.06 },
+  { key: 'honey_onyx',    rep: 3, env: 1.0 },
+  { key: 'river_pebble',  rep: 3, env: 0.9, disp: 0.08 },
+  { key: 'blue_granite',  rep: 2, env: 1.0 },
+  { key: 'cracked_earth', rep: 2, env: 0.7, disp: 0.06 },
+  { key: 'verde_alpi',    rep: 3, env: 1.1 },
+  { key: 'flow_clay',     rep: 2, env: 0.9, disp: 0.07 },
+  { key: 'rosa',          rep: 3, env: 1.0 },
+  { key: 'gravel',        rep: 2, env: 0.8, disp: 0.09 },
+  { key: 'emperador',     rep: 3, env: 1.0 },
+  { key: 'terracotta',    rep: 2, env: 0.7, disp: 0.06 },
+  { key: 'bardiglio',     rep: 3, env: 1.0 },
+  { key: 'cracked_mud',   rep: 2, env: 0.7, disp: 0.07 },
+  { key: 'lilac',         rep: 3, env: 1.0 },
+  { key: 'verde_ubatuba', rep: 2, env: 1.0 },
+  { key: 'sage_crackle',  rep: 2, env: 0.7, disp: 0.06 },
+  { key: 'terrazzo',      rep: 3, env: 1.0 },
+  { key: 'white_plaster', rep: 2, env: 0.8, disp: 0.06 },
+  { key: 'grigio',        rep: 3, env: 1.0 },
+  { key: 'pink_gneiss',   rep: 3, env: 1.0 },
+  { key: 'breccia',       rep: 3, env: 1.0 },
 ];
+
+// like the reference shot: mirror and satin metal, glossy paint, concrete and plaster
+const STUDIO = [
+  { key: 'chrome',        rep: 2, env: 1.2 },
+  { key: 'chrome',        rep: 2, env: 1.1, tint: 0x7d848e },   // smoked chrome
+  { key: 'chrome',        rep: 2, env: 1.2, tint: 0xa8bcd8 },   // blue steel
+  { key: 'aluminium',     rep: 2, env: 1.0 },
+  { key: 'machined',      rep: 3, env: 1.0 },
+  { key: 'spotty_steel',  rep: 2, env: 1.0 },
+  { key: 'repolished',    rep: 2, env: 1.0 },
+  { key: 'satin_silver',  rep: 2, env: 1.0 },
+  { key: 'concrete_pol',  rep: 2, env: 0.9 },
+  { key: 'concrete_pol2', rep: 2, env: 0.9 },
+  { key: 'concrete',      rep: 2, env: 0.8 },
+  { key: 'concrete_worn', rep: 2, env: 0.8 },
+  { key: 'plaster',       rep: 2, env: 0.8 },
+  { key: 'stucco',        rep: 2, env: 0.8 },
+  { key: 'chipped_paint', rep: 2, env: 0.8 },
+  { key: 'chipped_paint2',rep: 2, env: 0.8 },
+  { key: 'paint', rep: 2, env: 1.0, coat: 1, tint: 0x1d3c9c },  // cobalt, as in the reference
+  { key: 'paint', rep: 2, env: 1.0, coat: 1, tint: 0x15233f },  // navy
+  { key: 'paint', rep: 2, env: 1.0, coat: 1, tint: 0x1e4a3a },  // racing green
+  { key: 'paint', rep: 2, env: 1.0, coat: 1, tint: 0x6e1a22 },  // oxblood
+  { key: 'paint', rep: 2, env: 1.0, coat: 1, tint: 0xebe5d6 },  // ivory
+  { key: 'paint', rep: 2, env: 1.0, coat: 1, tint: 0x98a892 },  // sage
+  { key: 'paint', rep: 2, env: 1.0, coat: 1, tint: 0x5b6672 },  // slate
+  { key: 'paint', rep: 2, env: 1.0, coat: 1, tint: 0xc08a2e },  // ochre
+  { key: 'paint', rep: 2, env: 1.0, coat: 1, tint: 0x9db6d6 },  // powder blue
+  { key: 'paint', rep: 2, env: 1.0, coat: 1, tint: 0xb4553a },  // terracotta
+  { key: 'paint', rep: 2, env: 1.0, coat: 1, tint: 0xa598ae },  // lilac grey
+];
+
+// more of the natural kind, close to the first set
+const NATURE = [
+  { key: 'pink_granite',    rep: 2, env: 1.0 },
+  { key: 'night_granite',   rep: 2, env: 1.0 },
+  { key: 'striato',         rep: 3, env: 1.0 },
+  { key: 'salmon',          rep: 3, env: 1.0 },
+  { key: 'travertine',      rep: 3, env: 0.9 },
+  { key: 'red_granite',     rep: 2, env: 1.0 },
+  { key: 'mauve_granite',   rep: 2, env: 1.0 },
+  { key: 'rose_banded',     rep: 3, env: 1.0 },
+  { key: 'coral_gneiss',    rep: 3, env: 1.0 },
+  { key: 'amber_granite',   rep: 2, env: 1.0 },
+  { key: 'pebble_terrazzo', rep: 2, env: 1.0 },
+  { key: 'amber_onyx',      rep: 3, env: 1.0 },
+  { key: 'fossil',          rep: 3, env: 0.9 },
+  { key: 'rust_travertine', rep: 3, env: 0.9 },
+  { key: 'noce',            rep: 3, env: 0.9 },
+  { key: 'sea_storm',       rep: 3, env: 1.1 },
+  { key: 'giallo',          rep: 2, env: 1.0 },
+  { key: 'dune',            rep: 3, env: 1.0 },
+  { key: 'calacatta_grey',  rep: 3, env: 1.0 },
+  { key: 'statuario',       rep: 3, env: 1.0 },
+  { key: 'red_clay',        rep: 2, env: 0.7, disp: 0.06 },
+  { key: 'pea_gravel',      rep: 2, env: 0.8, disp: 0.08 },
+  { key: 'moss_bank',       rep: 2, env: 0.7, disp: 0.08 },
+  { key: 'stone_chips',     rep: 2, env: 0.8, disp: 0.09 },
+  { key: 'forest_floor',    rep: 2, env: 0.7, disp: 0.07 },
+];
+
+// mix the three families with a fixed shuffle, so the page looks the same on every visit
+function shuffled(list, seed) {
+  const a = list.slice();
+  let x = seed;
+  const rnd = () => ((x = (x * 1664525 + 1013904223) >>> 0) / 4294967296);
+  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+  return a;
+}
+const MATERIALS = shuffled([...ORIGINAL, ...STUDIO, ...NATURE], 20161);
+const COUNT = MATERIALS.length;                  // 78
+const LETTER_OF = (i) => LETTERS[i % LETTERS.length];
 
 const RADIUS = 1;
 const SPACING = 2.5;
@@ -116,7 +188,7 @@ const texLoader = new THREE.TextureLoader(manager);
 const maxAniso = renderer.capabilities.getMaxAnisotropy();
 
 function loadSet(spec) {
-  const base = `assets/textures/${spec.key}/`;
+  const base = `assets/tex/${spec.key}/`;
   const t = {};
   const maps = ['diffuse', 'normal', 'roughness', 'metalness', 'ao'];
   if (spec.disp) maps.push('height');
@@ -129,7 +201,8 @@ function loadSet(spec) {
   }
   return t;
 }
-const sets = Object.fromEntries(MATERIALS.map(m => [m.key, loadSet(m)]));
+const sets = {};
+for (const m of MATERIALS) if (!sets[m.key] || (m.disp && !sets[m.key].height)) sets[m.key] = loadSet(m);
 
 /* ---------- letter height maps ---------- */
 const LETTER_RES = 512;
@@ -295,13 +368,14 @@ const shadowTex = makeShadowTexture();
 const shadowGeo = new THREE.PlaneGeometry(2.6, 1.3);
 
 /* ---------- spheres ---------- */
-const geometry = new THREE.SphereGeometry(RADIUS, 320, 224); // dense enough for crisp engraved walls
-const geometryHi = new THREE.SphereGeometry(RADIUS, 384, 256); // enough vertices for real displacement
+const geometry = new THREE.SphereGeometry(RADIUS, 192, 128);   // dense enough for crisp engraved walls
+const geometryHi = new THREE.SphereGeometry(RADIUS, 256, 176); // enough vertices for real displacement
+const letterTextures = {};
 const spheres = [];
 
 function buildSpheres() {
-  LETTERS.forEach((ch, i) => {
-    const spec = MATERIALS[i];
+  MATERIALS.forEach((spec, i) => {
+    const ch = LETTER_OF(i);
     const src = sets[spec.key];
     // per-sphere texture clones with a random offset so no two balls look identical
     const off = new THREE.Vector2(Math.random(), Math.random());
@@ -312,7 +386,8 @@ function buildSpheres() {
       return c;
     };
 
-    const mat = new THREE.MeshStandardMaterial({
+    const Mat = spec.coat ? THREE.MeshPhysicalMaterial : THREE.MeshStandardMaterial;
+    const mat = new Mat({
       map: clone(src.diffuse),
       normalMap: clone(src.normal),
       normalScale: new THREE.Vector2(1.0, 1.0),
@@ -324,12 +399,14 @@ function buildSpheres() {
       aoMapIntensity: 1.0,
       envMapIntensity: spec.env,
     });
+    if (spec.tint) mat.color.set(spec.tint);
+    if (spec.coat) { mat.clearcoat = 1.0; mat.clearcoatRoughness = 0.04; }
     if (spec.disp) {
       mat.displacementMap = clone(src.height);
       mat.displacementScale = spec.disp;
       mat.displacementBias = -spec.disp * 0.5; // keep the average surface on the sphere
     }
-    patchEngrave(mat, makeLetterTexture(ch));
+    patchEngrave(mat, letterTextures[ch] ||= makeLetterTexture(ch));
 
     const flip = new THREE.Mesh(spec.disp ? geometryHi : geometry, mat);   // rotates on click
     const sway = new THREE.Group();               // follows the pointer
@@ -366,17 +443,17 @@ const USABLE_W = 0.92, USABLE_H = 0.80; // share of the window the grid may use 
 function pickColumns() {
   const W = window.innerWidth * USABLE_W, H = window.innerHeight * USABLE_H;
   let best = 3, bestSize = 0;
-  for (let c = 3; c <= 13; c++) {
-    const rows = Math.ceil(LETTERS.length / c);
+  for (let c = 6; c <= 22; c++) {
+    const rows = Math.ceil(COUNT / c);
     const size = Math.min(W / c, H / rows);
     if (size >= bestSize - 0.5) { best = c; bestSize = Math.max(bestSize, size); }
   }
   return best;
 }
 
-// Phones: three columns with tight gaps and slim side margins, and the page scrolls.
-// The canvas stays fixed to the screen; the camera pans down as the page scrolls.
-const MOBILE_MAX_W = 720, MOBILE_COLS = 3, MOBILE_PAD_TOP = 76, MOBILE_PAD_BOTTOM = 60;
+// Phones: nine columns with tight gaps and slim side margins. If the grid is taller than
+// the screen the page scrolls: the canvas stays fixed and the camera pans with the scroll.
+const MOBILE_MAX_W = 720, MOBILE_COLS = 9, MOBILE_PAD_TOP = 76, MOBILE_PAD_BOTTOM = 60;
 const MOBILE_SPACING = 2.16;   // tighter gaps between spheres on phones
 const MOBILE_FILL_W = 0.97;    // share of the screen width the grid uses (small side margins)
 const scrollCam = { on: false, y0: 0, perPx: 0 };
@@ -388,7 +465,7 @@ function layout() {
   const aspect = window.innerWidth / window.innerHeight;
   const mobile = window.innerWidth < MOBILE_MAX_W;
   const cols = mobile ? MOBILE_COLS : pickColumns();
-  const rows = Math.ceil(LETTERS.length / cols);
+  const rows = Math.ceil(COUNT / cols);
   const sp = mobile ? MOBILE_SPACING : SPACING;
   spheres.forEach((s, i) => {
     const r = Math.floor(i / cols), c = i % cols;
@@ -406,10 +483,15 @@ function layout() {
     const camZ = (gridW / MOBILE_FILL_W) / 2 / (tanH * aspect) + RADIUS * 0.15;
     const perPx = (2 * camZ * tanH) / window.innerHeight;   // world units per CSS pixel at z = 0
     const gridTop = gridH / 2;
+    const pageH = Math.ceil(gridH / perPx + MOBILE_PAD_TOP + MOBILE_PAD_BOTTOM);
+    const fits = pageH <= window.innerHeight;
+    document.documentElement.classList.toggle('scrolling', !fits);
     scrollCam.on = true;
     scrollCam.perPx = perPx;
-    scrollCam.y0 = gridTop + MOBILE_PAD_TOP * perPx - camZ * tanH;
-    spacer.style.height = `${Math.ceil(gridH / perPx + MOBILE_PAD_TOP + MOBILE_PAD_BOTTOM)}px`;
+    // fits on one screen: centre it (nudged down a little for the header); otherwise start at the top
+    scrollCam.y0 = fits ? (MOBILE_PAD_TOP - MOBILE_PAD_BOTTOM) * 0.5 * perPx
+                        : gridTop + MOBILE_PAD_TOP * perPx - camZ * tanH;
+    spacer.style.height = fits ? '0px' : `${pageH}px`;
     camera.position.set(0, scrollCam.y0 - window.scrollY * perPx, camZ);
     camera.lookAt(0, camera.position.y, 0);
     return;

@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>NUTEMPEROR</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500&family=Inter:wght@400;500;900&display=block" />
+  <link rel="stylesheet" href="css/style.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div class="bg"></div>
+  <canvas id="stage"></canvas>
+  <div class="grain"></div>
+
+  <header class="top">
+    <h1 class="brand">NUTEMPEROR</h1>
+  </header>
+
+  <footer class="bottom">
+    <span class="hint">Hover a sphere to reveal its letter</span>
+    <span class="reveal" id="reveal">&nbsp;</span>
+    <span class="year">Was&bull;Founded&bull;In&bull;MMXVI</span>
+  </footer>
+
+  <div class="loader" id="loader">
+    <span class="loader-mark">NUTEMPEROR</span>
+    <span class="loader-bar"><i id="loaderBar"></i></span>
+  </div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
