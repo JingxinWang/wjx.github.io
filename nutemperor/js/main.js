@@ -272,7 +272,7 @@ function patchEngrave(material, letterTex, spec) {
     uSeed: { value: Math.random() * 100 }, // each sphere wears differently
   };
   material.userData.engrave = uniforms;
-  material.customProgramCacheKey = () => 'engrave-v3';
+  material.customProgramCacheKey = () => 'engrave-v4';
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
 
@@ -300,7 +300,7 @@ function patchEngrave(material, letterTex, spec) {
         varying vec3 vTu;
         varying vec3 vTv;
         float gCav;   // 0..1 how deep we are inside the letter
-        float gGold;  // 0..1 gold leaf coverage
+        float gGold;  // 0..1 silver leaf coverage
         float gWear;  // fine noise reused for the gold's roughness
 
         float h21(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -323,27 +323,31 @@ function patchEngrave(material, letterTex, spec) {
         }
         gCav = letterAt(letterUV(vObjPos)) * backMask(vObjPos);
         {
-          // Gold leaf laid into the engraving, worn unevenly:
+          // Silver leaf laid into the engraving, worn unevenly:
           //  - it reaches up the walls only so far, and that line wanders (broad noise)
           //  - small flakes are missing here and there, more of them near the rim
           vec2 luv = letterUV(vObjPos);
           float broad = fbm(luv * 9.0 + uSeed);
           float flakes = fbm(luv * 46.0 + uSeed * 1.7);
           gWear = fbm(luv * 120.0 + uSeed * 0.3);
-          float reach = clamp(0.34 + (broad - 0.5) * 0.8, 0.15, 0.7); // where the gilding stops on the wall
+          float reach = clamp(0.34 + (broad - 0.5) * 0.8, 0.15, 0.7); // where the leaf stops on the wall
           float g = smoothstep(reach - 0.03, reach + 0.03, gCav);
           float rim = 1.0 - smoothstep(0.55, 0.95, gCav);         // 1 near the edge, 0 on the floor
           g *= 1.0 - smoothstep(0.66 - rim * 0.12, 0.70 - rim * 0.12, flakes); // chipped flakes
           gGold = g;
         }
-        // bare engraved stone: a touch darker, as if sandblasted
-        diffuseColor.rgb *= mix(1.0, 0.82, gCav);
-        // gold: slightly varied tone, like hand-laid leaf
-        vec3 goldA = vec3(1.0, 0.74, 0.32), goldB = vec3(0.93, 0.62, 0.24);
-        diffuseColor.rgb = mix(diffuseColor.rgb, mix(goldA, goldB, gWear), gGold);`)
+        // Silver leaf that reads on any surface: the paler the stone, the darker the silver
+        // (a polished gunmetal-silver), and on dark stone it is bright. The engraved walls are
+        // darkened more on pale stone, which draws a fine outline round every letter.
+        float baseL = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
+        float pale = smoothstep(0.12, 0.55, baseL);
+        diffuseColor.rgb *= mix(1.0, mix(0.8, 0.45, pale), gCav);
+        vec3 silver = mix(vec3(0.97, 0.97, 0.99), vec3(0.36, 0.37, 0.39), pale);
+        silver *= mix(0.9, 1.05, gWear);               // slight unevenness, like hand-laid leaf
+        diffuseColor.rgb = mix(diffuseColor.rgb, silver, gGold);`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
         roughnessFactor = mix(roughnessFactor, max(roughnessFactor, 0.68), gCav);
-        roughnessFactor = mix(roughnessFactor, 0.18 + gWear * 0.3, gGold);`)
+        roughnessFactor = mix(roughnessFactor, 0.22 + gWear * 0.22, gGold);`)
       .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
         metalnessFactor = mix(metalnessFactor, 1.0, gGold);`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
@@ -735,6 +739,7 @@ const revealEl = document.getElementById('reveal');
 let revealTimer;
 const HOVER_TO_FLIP = 0;     // seconds the cursor rests on a sphere before it turns (0 = instantly)
 const AWAY_TO_RETURN = 1.2;  // seconds after the cursor leaves before it turns back
+const SHOW_ALL = new URLSearchParams(location.search).has('letters'); // ?letters: every sphere shows its letter
 
 function setFlip(s, on) {
   if (s.flipped === on) return;
@@ -866,7 +871,7 @@ function tick() {
     if (hovered === s) {
       s.dwell += dt; s.away = 0;
       if (!s.flipped && s.dwell >= HOVER_TO_FLIP) setFlip(s, true);
-    } else {
+    } else if (!SHOW_ALL) {
       s.dwell = 0;
       if (s.flipped) { s.away += dt; if (s.away >= AWAY_TO_RETURN) setFlip(s, false); }
     }
@@ -927,6 +932,7 @@ async function boot() {
   document.getElementById('loader').classList.add('done');
   started = true;
   startTime = clock.elapsedTime + 0.3;
+  if (SHOW_ALL) spheres.forEach((s) => setFlip(s, true));
 
   tick();
 }
