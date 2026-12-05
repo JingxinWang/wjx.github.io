@@ -9,102 +9,105 @@ import * as THREE from 'three';
 const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
 const FONT_STACK = '"Cinzel", "Times New Roman", serif';
 
-// 78 spheres: A–Z three times over. Textures live in assets/tex (512 px, CGAxis + Poliigon).
-// Futuristic and neutral: machined and mirror metals, sci-fi hull panels, technical plastics,
-// carbon fibre, glass, ceramic and lacquer, plus a few raw rocks graded grey like moon dust.
-// rep   = how many times the texture wraps around the sphere (higher = finer pattern)
-// env   = reflection strength
-// disp  = displacement depth (sphere radius = 1); omit for smooth surfaces
-// fixed = colour set by hand (tint, sat) instead of the automatic grading below
-// tint  = colour multiplied over the texture
+// 78 spheres: A–Z three times over. Textures live in assets/tex (512 px, Poliigon + CGAxis).
+// rep  = how many times the texture wraps around the sphere (higher = finer pattern)
+// env  = reflection strength
+// disp = displacement depth (sphere radius = 1); omit for smooth surfaces
+// tint = colour multiplied over the texture (tinted chrome, glossy paint)
+// coat = clear lacquer on top (glossy paint);  glass = see-through
 // rough = roughness multiplier (1 = as the texture says)
-// coat  = clear lacquer on top;  glass = see-through;  irid = thin-film sheen (pearl, holographic)
+// A few fine-grained technical surfaces (carbon, brushed, knurled, diamond plate, frosted glass)
+// sit among the stones for a slightly futuristic edge; no large patterns.
 
-// textured surfaces: graded automatically into an even spread of greys
-const TEXTURED = [
-  { key: 'sf_grey_floor',  rep: 2, env: 1.0 },
-  { key: 'sf_white_hex',   rep: 2, env: 1.0 },
-  { key: 'sf_white_tri',   rep: 2, env: 1.0 },
-  { key: 'sf_white_tri2',  rep: 2, env: 1.0 },
-  { key: 'sf_foil',        rep: 2, env: 1.1 },
-  { key: 'sf_foil_black',  rep: 2, env: 1.1 },
-  { key: 'sf_padded',      rep: 2, env: 1.0 },
-  { key: 'sf_grate',       rep: 2, env: 1.0 },
-  { key: 'sf_diag',        rep: 2, env: 1.0 },
-  { key: 'sf_diag2',       rep: 2, env: 1.0 },
-  { key: 'sf_plates',      rep: 2, env: 1.0 },
-  { key: 'sf_ceiling',     rep: 2, env: 1.0 },
-  { key: 'sf_hatches',     rep: 2, env: 1.0 },
-  { key: 'sf_alien',       rep: 2, env: 1.0 },
-  { key: 'sf_alien_grate', rep: 2, env: 1.0 },
-  { key: 'sf_white_46',    rep: 2, env: 1.0 },
-  { key: 'sf_engine',      rep: 2, env: 1.0 },
-  { key: 'pl_carbon',      rep: 3, env: 1.0 },
-  { key: 'pl_hex_black',   rep: 2, env: 1.0 },
-  { key: 'pl_hex_white',   rep: 2, env: 1.0 },
-  { key: 'pl_hex_tiles',   rep: 2, env: 1.0 },
-  { key: 'pl_voronoi',     rep: 2, env: 1.0 },
-  { key: 'pl_ribbed',      rep: 2, env: 1.0 },
-  { key: 'pl_perforated',  rep: 2, env: 1.0 },
-  { key: 'pl_liquid',      rep: 2, env: 1.1 },
-  { key: 'pl_black_foil',  rep: 2, env: 1.0 },
-  { key: 'pl_white_skin',  rep: 2, env: 1.0 },
-  { key: 'pl_black_pat',   rep: 2, env: 1.0 },
-  { key: 'pl_white_pat',   rep: 2, env: 1.0 },
-  { key: 'mt_brushed',     rep: 2, env: 1.1 },
-  { key: 'mt_hex_tiles',   rep: 2, env: 1.1 },
-  { key: 'mt_tri_tiles',   rep: 2, env: 1.1 },
-  { key: 'mt_knurled',     rep: 3, env: 1.1 },
-  { key: 'mt_braided',     rep: 2, env: 1.1 },
-  { key: 'mt_foil',        rep: 2, env: 1.1 },
-  { key: 'mt_graphite',    rep: 2, env: 1.1 },
-  { key: 'mt_mirror',      rep: 2, env: 1.2 },
-  { key: 'mt_matte',       rep: 2, env: 1.0 },
-  { key: 'mt_diamond',     rep: 3, env: 1.1 },
-  { key: 'mt_silver_foil', rep: 2, env: 1.1 },
-  { key: 'mt_liquid',      rep: 2, env: 1.2 },
-  { key: 'chrome',         rep: 2, env: 1.2 },
-  { key: 'satin_silver',   rep: 2, env: 1.0 },
-  { key: 'aluminium',      rep: 2, env: 1.0 },
-  { key: 'machined',       rep: 3, env: 1.0 },
-  // raw rock, drained of colour: lunar / planetary surfaces
-  { key: 'gravel',         rep: 2, env: 0.8, disp: 0.09, moon: 1 },
-  { key: 'river_pebble',   rep: 3, env: 0.9, disp: 0.08, moon: 1 },
-  { key: 'cracked_earth',  rep: 2, env: 0.7, disp: 0.06, moon: 1 },
-  { key: 'sand_ripple',    rep: 2, env: 0.8, disp: 0.07, moon: 1 },
-  { key: 'coral',          rep: 3, env: 0.8, disp: 0.06, moon: 1 },
-  { key: 'stone_chips',    rep: 2, env: 0.8, disp: 0.09, moon: 1 },
+// the first set: natural stone and raw ground
+const ORIGINAL = [
+  { key: 'calacatta',     rep: 3, env: 1.0 },
+  { key: 'sand_ripple',   rep: 2, env: 0.8, disp: 0.07 },
+  { key: 'rosso_granite', rep: 2, env: 1.0 },
+  { key: 'moss_stone',    rep: 2, env: 0.7, disp: 0.10 },
+  { key: 'nero_marquina', rep: 3, env: 1.1 },
+  { key: 'coral',         rep: 3, env: 0.8, disp: 0.06 },
+  { key: 'honey_onyx',    rep: 3, env: 1.0 },
+  { key: 'river_pebble',  rep: 3, env: 0.9, disp: 0.08 },
+  { key: 'blue_granite',  rep: 2, env: 1.0 },
+  { key: 'cracked_earth', rep: 2, env: 0.7, disp: 0.06 },
+  { key: 'verde_alpi',    rep: 3, env: 1.1 },
+  { key: 'flow_clay',     rep: 2, env: 0.9, disp: 0.07 },
+  { key: 'rosa',          rep: 3, env: 1.0 },
+  { key: 'gravel',        rep: 2, env: 0.8, disp: 0.09 },
+  { key: 'emperador',     rep: 3, env: 1.0 },
+  { key: 'terracotta',    rep: 2, env: 0.7, disp: 0.06 },
+  { key: 'bardiglio',     rep: 3, env: 1.0 },
+  { key: 'cracked_mud',   rep: 2, env: 0.7, disp: 0.07 },
+  { key: 'lilac',         rep: 3, env: 1.0 },
+  { key: 'verde_ubatuba', rep: 2, env: 1.0 },
+  { key: 'sage_crackle',  rep: 2, env: 0.7, disp: 0.06 },
+  { key: 'pl_carbon',     rep: 3, env: 1.0 },   // carbon fibre
+  { key: 'white_plaster', rep: 2, env: 0.8, disp: 0.06 },
+  { key: 'grigio',        rep: 3, env: 1.0 },
+  { key: 'pink_gneiss',   rep: 3, env: 1.0 },
+  { key: 'breccia',       rep: 3, env: 1.0 },
 ];
 
-// hand-set finishes: lacquer, ceramic, glass, special metals
-const FINISHES = [
-  { key: 'paint', rep: 2, env: 1.0, fixed: 1, coat: 1, tint: 0x111214 },              // piano black
-  { key: 'paint', rep: 2, env: 1.0, fixed: 1, coat: 1, tint: 0xf2f2f0 },              // piano white
-  { key: 'paint', rep: 2, env: 0.8, fixed: 1, rough: 2.6, tint: 0xe6e6e3 },           // matte white ceramic
-  { key: 'paint', rep: 2, env: 0.7, fixed: 1, rough: 3.0, tint: 0x2a2a2c },           // matte black rubber
-  { key: 'paint', rep: 2, env: 1.0, fixed: 1, rough: 1.6, tint: 0x5c5f64 },           // satin graphite
-  { key: 'paint', rep: 2, env: 0.8, fixed: 1, rough: 2.4, tint: 0xb8b9bb },           // light grey ceramic
-  { key: 'paint', rep: 2, env: 1.0, fixed: 1, coat: 1, tint: 0x7c7e82 },              // mid grey gloss
-  { key: 'paint', rep: 2, env: 1.0, fixed: 1, coat: 1, irid: 0.5, tint: 0xe9e7e2 },   // pearl
-  { key: 'paint', rep: 2, env: 1.0, fixed: 1, glass: 1, tint: 0xffffff, rough: 0.2 }, // clear glass
-  { key: 'paint', rep: 2, env: 1.0, fixed: 1, glass: 1, tint: 0x3a3d42, rough: 0.3 }, // smoked glass
-  { key: 'gl_frosted',   rep: 2, env: 1.0, fixed: 1, glass: 1, tint: 0xf4f6f8 },      // frosted glass
-  { key: 'gl_patterned', rep: 2, env: 1.0, fixed: 1, glass: 1, tint: 0xd9dde2 },      // satin glass
-  { key: 'chrome',       rep: 2, env: 1.3, fixed: 1, sat: 0, rough: 0.2 },            // liquid mercury
-  { key: 'chrome',       rep: 2, env: 1.1, fixed: 1, sat: 0, tint: 0x6f747a },        // smoked chrome
-  { key: 'chrome',       rep: 2, env: 1.1, fixed: 1, sat: 0, tint: 0x2a2c30 },        // black chrome
-  { key: 'chrome',       rep: 2, env: 1.2, fixed: 1, sat: 0, irid: 0.45 },            // holographic silver
-  { key: 'satin_silver', rep: 2, env: 1.0, fixed: 1, sat: 0, tint: 0xa8a49c },        // titanium
-  { key: 'satin_silver', rep: 2, env: 1.0, fixed: 1, sat: 0, tint: 0x8c8880 },        // warm titanium
-  { key: 'aluminium',    rep: 2, env: 1.0, fixed: 1, sat: 0, tint: 0xb5ab98 },        // champagne titanium
-  { key: 'aluminium',    rep: 2, env: 0.9, fixed: 1, sat: 0, rough: 2.2 },            // bead-blasted aluminium
-  { key: 'mt_brushed',   rep: 2, env: 1.1, fixed: 1, sat: 0, tint: 0x7a7e84 },        // gunmetal brushed
-  { key: 'mt_hex_tiles', rep: 2, env: 1.1, fixed: 1, sat: 0, tint: 0x9a9da2 },        // light hex armour
-  { key: 'mt_knurled',   rep: 3, env: 1.1, fixed: 1, sat: 0, tint: 0x8a8d92 },        // bright knurl
-  { key: 'pl_carbon',    rep: 3, env: 1.0, fixed: 1, sat: 0, coat: 1 },               // lacquered carbon
-  { key: 'sf_white_hex', rep: 2, env: 1.0, fixed: 1, sat: 0, coat: 1 },               // glossed white hex
-  { key: 'pl_voronoi',   rep: 2, env: 0.9, fixed: 1, sat: 0, tint: 0xf0f0ee },        // white ceramic cells
-  { key: 'sf_foil',      rep: 2, env: 1.2, fixed: 1, sat: 0, tint: 0xc8ccd2 },        // silver faceted foil
+// like the reference shot: mirror and satin metal, glossy lacquer, concrete and plaster.
+// fixed = the colour is set by hand (tint) and skips the automatic grading below
+const STUDIO = [
+  { key: 'chrome',        rep: 2, env: 1.2, fixed: 1, sat: 0.3 },
+  { key: 'chrome',        rep: 2, env: 1.1, fixed: 1, tint: 0x6f747a },  // smoked chrome
+  { key: 'chrome',        rep: 2, env: 1.1, fixed: 1, tint: 0x3c3f43 },  // gunmetal
+  { key: 'chrome',        rep: 2, env: 1.1, fixed: 1, tint: 0x857258 },  // bronze
+  { key: 'chrome',        rep: 2, env: 1.1, fixed: 1, tint: 0x4d4234 },  // dark bronze
+  { key: 'chrome',        rep: 2, env: 1.1, fixed: 1, tint: 0xb3ab98 },  // champagne
+  { key: 'satin_silver',  rep: 2, env: 1.0, fixed: 1, tint: 0x8e8f8c },  // pewter
+  { key: 'aluminium',     rep: 2, env: 1.0, fixed: 1, sat: 0.3 },
+  { key: 'machined',      rep: 3, env: 1.0, fixed: 1, sat: 0.3 },
+  { key: 'spotty_steel',  rep: 2, env: 1.0, fixed: 1, sat: 0.4 },
+  { key: 'repolished',    rep: 2, env: 1.0, fixed: 1, sat: 0.3 },
+  { key: 'satin_silver',  rep: 2, env: 1.0, fixed: 1, sat: 0.3 },
+  { key: 'concrete_pol',  rep: 2, env: 0.9 },
+  { key: 'concrete_pol2', rep: 2, env: 0.9 },
+  { key: 'concrete',      rep: 2, env: 0.8 },
+  { key: 'mt_diamond',    rep: 3, env: 1.1 },   // fine diamond plate
+  { key: 'mt_brushed',    rep: 2, env: 1.1 },   // brushed metal
+  { key: 'mt_knurled',    rep: 3, env: 1.1 },   // knurled metal
+  { key: 'pl_ribbed',     rep: 2, env: 1.0 },   // ribbed technical panel
+  { key: 'sf_grey_floor', rep: 2, env: 1.0 },   // fine machined plate
+  { key: 'paint', rep: 2, env: 1.0, coat: 1, fixed: 1, tint: 0x262626 },  // charcoal
+  { key: 'paint', rep: 2, env: 1.0, coat: 1, fixed: 1, tint: 0x4f4f33 },  // olive drab
+  { key: 'paint', rep: 2, env: 1.0, coat: 1, fixed: 1, tint: 0x4a3829 },  // umber
+  { key: 'paint', rep: 2, env: 1.0, coat: 1, fixed: 1, tint: 0x8a7c6a },  // taupe
+  { key: 'paint', rep: 2, env: 1.0, fixed: 1, glass: 1, tint: 0x5a4d3e, rough: 0.3 },  // smoked bronze glass
+  { key: 'paint', rep: 2, env: 1.0, coat: 1, fixed: 1, tint: 0xd9d3c3 },  // bone
+  { key: 'gl_frosted', rep: 2, env: 1.0, fixed: 1, glass: 1, tint: 0xe8e4dc },        // frosted glass
+];
+
+// more of the natural kind, close to the first set
+const NATURE = [
+  { key: 'pink_granite',    rep: 2, env: 1.0 },
+  { key: 'night_granite',   rep: 2, env: 1.0 },
+  { key: 'striato',         rep: 3, env: 1.0 },
+  { key: 'salmon',          rep: 3, env: 1.0 },
+  { key: 'satin_silver',    rep: 2, env: 1.0, fixed: 1, sat: 0, rough: 2.0, tint: 0x9b958a },  // bead-blasted titanium
+  { key: 'red_granite',     rep: 2, env: 1.0 },
+  { key: 'mauve_granite',   rep: 2, env: 1.0 },
+  { key: 'rose_banded',     rep: 3, env: 1.0 },
+  { key: 'coral_gneiss',    rep: 3, env: 1.0 },
+  { key: 'amber_granite',   rep: 2, env: 1.0 },
+  { key: 'paint',           rep: 2, env: 0.8, fixed: 1, rough: 2.6, tint: 0xd6d0c4 },  // matte ceramic
+  { key: 'amber_onyx',      rep: 3, env: 1.0 },
+  { key: 'mt_matte',        rep: 2, env: 1.0 },   // matte scratched metal
+  { key: 'rust_travertine', rep: 3, env: 0.9 },
+  { key: 'noce',            rep: 3, env: 0.9 },
+  { key: 'sea_storm',       rep: 3, env: 1.1 },
+  { key: 'giallo',          rep: 2, env: 1.0 },
+  { key: 'dune',            rep: 3, env: 1.0 },
+  { key: 'calacatta_grey',  rep: 3, env: 1.0 },
+  { key: 'statuario',       rep: 3, env: 1.0 },
+  { key: 'red_clay',        rep: 2, env: 0.7, disp: 0.06 },
+  { key: 'pea_gravel',      rep: 2, env: 0.8, disp: 0.08 },
+  { key: 'moss_bank',       rep: 2, env: 0.7, disp: 0.08 },
+  { key: 'stone_chips',     rep: 2, env: 0.8, disp: 0.09 },
+  { key: 'forest_floor',    rep: 2, env: 0.7, disp: 0.07 },
 ];
 
 // mix the three families with a fixed shuffle, so the page looks the same on every visit
@@ -115,7 +118,7 @@ function shuffled(list, seed) {
   for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
   return a;
 }
-const MATERIALS = shuffled([...TEXTURED, ...FINISHES], 20161);
+const MATERIALS = shuffled([...ORIGINAL, ...STUDIO, ...NATURE], 20161);
 const COUNT = MATERIALS.length;                  // 78
 const LETTER_OF = (i) => LETTERS[i % LETTERS.length];
 
@@ -409,7 +412,7 @@ for (const k in FAMILY) {          // normalise: tint changes hue, not brightnes
   const f = FAMILY[k], y = f[0] * LUMA[0] + f[1] * LUMA[1] + f[2] * LUMA[2];
   FAMILY[k] = f.map(v => v / y);
 }
-const KEEP_COLOUR = 0.06;          // share of the texture's own colour that survives
+const KEEP_COLOUR = 0.12;          // share of the texture's own colour that survives
 const toLin = (c) => (c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4));
 const lumOf = (rgb) => rgb[0] * LUMA[0] + rgb[1] * LUMA[1] + rgb[2] * LUMA[2];
 const lstarToY = (L) => Math.pow((L + 16) / 116, 3);
@@ -435,8 +438,11 @@ function familyFor(rgbLin, i) {
   if (mx === r) h = (60 * ((g - b) / (mx - mn)) + 360) % 360;
   else if (mx === g) h = 60 * ((b - r) / (mx - mn)) + 120;
   else h = 60 * ((r - g) / (mx - mn)) + 240;
-  // futuristic palette: neutral greys only, leaning slightly warm or cool with the texture
-  return h >= 170 && h < 300 ? 'cool' : 'warm';
+  if (h >= 300 || h < 20) return i % 2 ? 'taupe' : 'brown';
+  if (h < 50) return i % 2 ? 'brown' : 'umber';
+  if (h < 75) return 'olive';
+  if (h < 170) return i % 2 ? 'moss' : 'olive';
+  return 'cool';
 }
 
 // grade = colour multiplier for the shader, sat = how much original colour survives,
@@ -454,13 +460,13 @@ function gradeMaterials() {
       spec.look = [base[0] * t.r, base[1] * t.g, base[2] * t.b];
       if (spec.key === 'paint') spec.look = [t.r, t.g, t.b];
     } else {
-      spec.family = spec.moon ? ['grey', 'cool'][i % 2] : familyFor(avg, i);
+      spec.family = familyFor(avg, i);
       graded.push(spec);
     }
   });
   graded.sort((a, b) => lumOf(averageColour(a.key)) - lumOf(averageColour(b.key)));
   graded.forEach((spec, rank) => {
-    const Lt = 34 + (rank / Math.max(1, graded.length - 1)) * 58;     // L* 34 → 92
+    const Lt = 20 + (rank / Math.max(1, graded.length - 1)) * 68;     // L* 20 → 88
     const avg = averageColour(spec.key);
     const k = THREE.MathUtils.clamp(lstarToY(Lt) / Math.max(1e-4, lumOf(avg)), 0.3, 3.0);
     const f = FAMILY[spec.family];
