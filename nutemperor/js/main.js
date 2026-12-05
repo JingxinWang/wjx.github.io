@@ -46,16 +46,21 @@ const ORIGINAL = [
   { key: 'breccia',       rep: 3, env: 1.0 },
 ];
 
-// like the reference shot: mirror and satin metal, glossy paint, concrete and plaster
+// like the reference shot: mirror and satin metal, glossy lacquer, concrete and plaster.
+// fixed = the colour is set by hand (tint) and skips the automatic grading below
 const STUDIO = [
-  { key: 'chrome',        rep: 2, env: 1.2 },
-  { key: 'chrome',        rep: 2, env: 1.1, tint: 0x7d848e },   // smoked chrome
-  { key: 'chrome',        rep: 2, env: 1.2, tint: 0xa8bcd8 },   // blue steel
-  { key: 'aluminium',     rep: 2, env: 1.0 },
-  { key: 'machined',      rep: 3, env: 1.0 },
-  { key: 'spotty_steel',  rep: 2, env: 1.0 },
-  { key: 'repolished',    rep: 2, env: 1.0 },
-  { key: 'satin_silver',  rep: 2, env: 1.0 },
+  { key: 'chrome',        rep: 2, env: 1.2, fixed: 1, sat: 0.3 },
+  { key: 'chrome',        rep: 2, env: 1.1, fixed: 1, tint: 0x6f747a },  // smoked chrome
+  { key: 'chrome',        rep: 2, env: 1.1, fixed: 1, tint: 0x3c3f43 },  // gunmetal
+  { key: 'chrome',        rep: 2, env: 1.1, fixed: 1, tint: 0x857258 },  // bronze
+  { key: 'chrome',        rep: 2, env: 1.1, fixed: 1, tint: 0x4d4234 },  // dark bronze
+  { key: 'chrome',        rep: 2, env: 1.1, fixed: 1, tint: 0xb3ab98 },  // champagne
+  { key: 'satin_silver',  rep: 2, env: 1.0, fixed: 1, tint: 0x8e8f8c },  // pewter
+  { key: 'aluminium',     rep: 2, env: 1.0, fixed: 1, sat: 0.3 },
+  { key: 'machined',      rep: 3, env: 1.0, fixed: 1, sat: 0.3 },
+  { key: 'spotty_steel',  rep: 2, env: 1.0, fixed: 1, sat: 0.4 },
+  { key: 'repolished',    rep: 2, env: 1.0, fixed: 1, sat: 0.3 },
+  { key: 'satin_silver',  rep: 2, env: 1.0, fixed: 1, sat: 0.3 },
   { key: 'concrete_pol',  rep: 2, env: 0.9 },
   { key: 'concrete_pol2', rep: 2, env: 0.9 },
   { key: 'concrete',      rep: 2, env: 0.8 },
@@ -64,17 +69,13 @@ const STUDIO = [
   { key: 'stucco',        rep: 2, env: 0.8 },
   { key: 'chipped_paint', rep: 2, env: 0.8 },
   { key: 'chipped_paint2',rep: 2, env: 0.8 },
-  { key: 'paint', rep: 2, env: 1.0, coat: 1, tint: 0x1d3c9c },  // cobalt, as in the reference
-  { key: 'paint', rep: 2, env: 1.0, coat: 1, tint: 0x15233f },  // navy
-  { key: 'paint', rep: 2, env: 1.0, coat: 1, tint: 0x1e4a3a },  // racing green
-  { key: 'paint', rep: 2, env: 1.0, coat: 1, tint: 0x6e1a22 },  // oxblood
-  { key: 'paint', rep: 2, env: 1.0, coat: 1, tint: 0xebe5d6 },  // ivory
-  { key: 'paint', rep: 2, env: 1.0, coat: 1, tint: 0x98a892 },  // sage
-  { key: 'paint', rep: 2, env: 1.0, coat: 1, tint: 0x5b6672 },  // slate
-  { key: 'paint', rep: 2, env: 1.0, coat: 1, tint: 0xc08a2e },  // ochre
-  { key: 'paint', rep: 2, env: 1.0, coat: 1, tint: 0x9db6d6 },  // powder blue
-  { key: 'paint', rep: 2, env: 1.0, coat: 1, tint: 0xb4553a },  // terracotta
-  { key: 'paint', rep: 2, env: 1.0, coat: 1, tint: 0xa598ae },  // lilac grey
+  { key: 'paint', rep: 2, env: 1.0, coat: 1, fixed: 1, tint: 0x262626 },  // charcoal
+  { key: 'paint', rep: 2, env: 1.0, coat: 1, fixed: 1, tint: 0x4f4f33 },  // olive drab
+  { key: 'paint', rep: 2, env: 1.0, coat: 1, fixed: 1, tint: 0x4a3829 },  // umber
+  { key: 'paint', rep: 2, env: 1.0, coat: 1, fixed: 1, tint: 0x8a7c6a },  // taupe
+  { key: 'paint', rep: 2, env: 1.0, coat: 1, fixed: 1, tint: 0x9b916c },  // khaki
+  { key: 'paint', rep: 2, env: 1.0, coat: 1, fixed: 1, tint: 0xd9d3c3 },  // bone
+  { key: 'paint', rep: 2, env: 1.0, coat: 1, fixed: 1, tint: 0xa3a39c },  // stone grey
 ];
 
 // more of the natural kind, close to the first set
@@ -135,6 +136,9 @@ const camera = new THREE.PerspectiveCamera(28, window.innerWidth / window.innerH
 
 const pmrem = new THREE.PMREMGenerator(renderer);
 scene.environment = pmrem.fromScene(makeStudio(), 0.0).texture;
+// the same studio the spheres reflect is also the backdrop
+scene.background = scene.environment;
+scene.backgroundBlurriness = 0.0;
 scene.environmentIntensity = 1.0;
 
 // Mid-grey studio with bright softboxes: polished stone keeps its own colour and
@@ -257,8 +261,10 @@ const ENGRAVE_COMMON = /* glsl */`
   }
 `;
 
-function patchEngrave(material, letterTex) {
+function patchEngrave(material, letterTex, spec) {
   const uniforms = {
+    uGrade: { value: new THREE.Vector3(...(spec.grade || [1, 1, 1])) },
+    uSat: { value: spec.satKeep ?? 1 },
     uLetter: { value: letterTex },
     uLetterSize: { value: 0.54 },
     uDepth: { value: 0.11 },               // engraving depth (sphere radius = 1)
@@ -266,7 +272,7 @@ function patchEngrave(material, letterTex) {
     uSeed: { value: Math.random() * 100 }, // each sphere wears differently
   };
   material.userData.engrave = uniforms;
-  material.customProgramCacheKey = () => 'engrave-v2';
+  material.customProgramCacheKey = () => 'engrave-v3';
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
 
@@ -288,6 +294,8 @@ function patchEngrave(material, letterTex) {
         ${ENGRAVE_COMMON}
         uniform float uBump;
         uniform float uSeed;
+        uniform vec3 uGrade;
+        uniform float uSat;
         varying vec3 vObjPos;
         varying vec3 vTu;
         varying vec3 vTv;
@@ -308,6 +316,11 @@ function patchEngrave(material, letterTex) {
           return v;
         }`)
       .replace('#include <map_fragment>', `#include <map_fragment>
+        {
+          // colour grading: drain most of the texture's own colour, then tint and set brightness
+          float L0 = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
+          diffuseColor.rgb = mix(vec3(L0), diffuseColor.rgb, uSat) * uGrade;
+        }
         gCav = letterAt(letterUV(vObjPos)) * backMask(vObjPos);
         {
           // Gold leaf laid into the engraving, worn unevenly:
@@ -371,6 +384,127 @@ const shadowGeo = new THREE.PlaneGeometry(2.6, 1.3);
 const geometry = new THREE.SphereGeometry(RADIUS, 192, 128);   // dense enough for crisp engraved walls
 const geometryHi = new THREE.SphereGeometry(RADIUS, 256, 176); // enough vertices for real displacement
 const letterTextures = {};
+
+/* ---------- colour grading: greys, browns, olive browns and metals only ---------- */
+// Every textured material is pulled into one of a few earthy families (its own hue decides
+// which), keeps only a trace of its original colour, and gets its own brightness: the
+// materials are ranked dark→light and spread evenly from deep to pale, so no two share a tone.
+const LUMA = [0.2126, 0.7152, 0.0722];
+const FAMILY = {
+  grey:  [1.00, 1.00, 1.00],
+  cool:  [0.93, 1.00, 1.09],
+  warm:  [1.07, 1.00, 0.90],
+  taupe: [1.13, 0.99, 0.84],
+  brown: [1.26, 0.97, 0.70],
+  umber: [1.34, 0.94, 0.62],
+  olive: [1.06, 1.05, 0.68],
+  moss:  [0.93, 1.08, 0.70],
+};
+for (const k in FAMILY) {          // normalise: tint changes hue, not brightness
+  const f = FAMILY[k], y = f[0] * LUMA[0] + f[1] * LUMA[1] + f[2] * LUMA[2];
+  FAMILY[k] = f.map(v => v / y);
+}
+const KEEP_COLOUR = 0.12;          // share of the texture's own colour that survives
+const toLin = (c) => (c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4));
+const lumOf = (rgb) => rgb[0] * LUMA[0] + rgb[1] * LUMA[1] + rgb[2] * LUMA[2];
+const lstarToY = (L) => Math.pow((L + 16) / 116, 3);
+const yToLstar = (Y) => 116 * Math.cbrt(Y) - 16;
+
+const avgCache = {};
+function averageColour(key) {        // linear RGB average of a diffuse map
+  if (avgCache[key]) return avgCache[key];
+  const c = document.createElement('canvas'); c.width = c.height = 16;
+  const x = c.getContext('2d');
+  x.drawImage(sets[key].diffuse.image, 0, 0, 16, 16);
+  const d = x.getImageData(0, 0, 16, 16).data;
+  const sum = [0, 0, 0];
+  for (let i = 0; i < d.length; i += 4) for (let k = 0; k < 3; k++) sum[k] += toLin(d[i + k] / 255);
+  return (avgCache[key] = sum.map(v => v / 256));
+}
+
+function familyFor(rgbLin, i) {
+  const [r, g, b] = rgbLin.map(v => Math.pow(v, 1 / 2.2));
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), sat = mx > 0 ? (mx - mn) / mx : 0;
+  if (sat < 0.1) return ['grey', 'cool', 'warm'][i % 3];
+  let h = 0;
+  if (mx === r) h = (60 * ((g - b) / (mx - mn)) + 360) % 360;
+  else if (mx === g) h = 60 * ((b - r) / (mx - mn)) + 120;
+  else h = 60 * ((r - g) / (mx - mn)) + 240;
+  if (h >= 300 || h < 20) return i % 2 ? 'taupe' : 'brown';
+  if (h < 50) return i % 2 ? 'brown' : 'umber';
+  if (h < 75) return 'olive';
+  if (h < 170) return i % 2 ? 'moss' : 'olive';
+  return 'cool';
+}
+
+// grade = colour multiplier for the shader, sat = how much original colour survives,
+// look = final average colour (for keeping similar tones apart in the layout)
+function gradeMaterials() {
+  const graded = [];
+  MATERIALS.forEach((spec, i) => {
+    const avg = averageColour(spec.key);
+    if (spec.fixed) {
+      const t = spec.tint ? new THREE.Color(spec.tint) : new THREE.Color(1, 1, 1); // linear
+      const sat = spec.sat ?? 1;
+      const L = lumOf(avg);
+      const base = avg.map(v => L + (v - L) * sat);
+      spec.grade = [1, 1, 1]; spec.satKeep = sat;
+      spec.look = [base[0] * t.r, base[1] * t.g, base[2] * t.b];
+      if (spec.key === 'paint') spec.look = [t.r, t.g, t.b];
+    } else {
+      spec.family = familyFor(avg, i);
+      graded.push(spec);
+    }
+  });
+  graded.sort((a, b) => lumOf(averageColour(a.key)) - lumOf(averageColour(b.key)));
+  graded.forEach((spec, rank) => {
+    const Lt = 20 + (rank / Math.max(1, graded.length - 1)) * 68;     // L* 20 → 88
+    const avg = averageColour(spec.key);
+    const k = THREE.MathUtils.clamp(lstarToY(Lt) / Math.max(1e-4, lumOf(avg)), 0.3, 3.0);
+    const f = FAMILY[spec.family];
+    spec.grade = f.map(v => v * k);
+    spec.satKeep = KEEP_COLOUR;
+    const L = lumOf(avg);
+    spec.look = avg.map((v, c) => (L + (v - L) * KEEP_COLOUR) * f[c] * k);
+  });
+}
+
+// Reorder so neighbours (left/right, and above/below for the usual column counts) never
+// look alike: start from a shuffle, then keep swapping pairs whenever that lowers the total
+// "look-alike" penalty. This balances the whole sheet instead of leaving the leftovers at the end.
+const NEIGHBOUR_STEP = [1, 6, 7, 8, 9, 12];
+function spreadLooks() {
+  const lab = (rgb) => {
+    const L = yToLstar(Math.min(1, lumOf(rgb)));
+    const s = rgb[0] + rgb[1] + rgb[2] + 1e-4;
+    return [L, (rgb[0] / s - 1 / 3) * 400, (rgb[1] / s - 1 / 3) * 400];
+  };
+  const n = MATERIALS.length;
+  const c = MATERIALS.map(m => lab(m.look));
+  const order = shuffled([...Array(n).keys()], 78);
+  const pen = (a, b) => {
+    const d = Math.hypot(c[a][0] - c[b][0], c[a][1] - c[b][1], c[a][2] - c[b][2]);
+    return Math.exp(-d / 12);                     // close colours cost a lot, distant ones ~0
+  };
+  const local = (i) => {                          // penalty of position i against its neighbours
+    let p = 0;
+    for (const k of NEIGHBOUR_STEP) {
+      if (i - k >= 0) p += pen(order[i], order[i - k]);
+      if (i + k < n) p += pen(order[i], order[i + k]);
+    }
+    return p;
+  };
+  const rnd = rng(2016);
+  for (let it = 0; it < 30000; it++) {
+    const i = Math.floor(rnd() * n), j = Math.floor(rnd() * n);
+    if (i === j) continue;
+    const before = local(i) + local(j);
+    [order[i], order[j]] = [order[j], order[i]];
+    if (local(i) + local(j) > before) [order[i], order[j]] = [order[j], order[i]]; // undo
+  }
+  const sorted = order.map(k => MATERIALS[k]);
+  sorted.forEach((m, i) => { MATERIALS[i] = m; });
+}
 const spheres = [];
 
 function buildSpheres() {
@@ -406,7 +540,7 @@ function buildSpheres() {
       mat.displacementScale = spec.disp;
       mat.displacementBias = -spec.disp * 0.5; // keep the average surface on the sphere
     }
-    patchEngrave(mat, letterTextures[ch] ||= makeLetterTexture(ch));
+    patchEngrave(mat, letterTextures[ch] ||= makeLetterTexture(ch), spec);
 
     const flip = new THREE.Mesh(spec.disp ? geometryHi : geometry, mat);   // rotates on click
     const sway = new THREE.Group();               // follows the pointer
@@ -784,6 +918,8 @@ async function boot() {
   console.info('[NUTEMPEROR] Cinzel loaded:', usingTrajan);
 
   await texturesReady;   // build after textures exist (avoids empty-texture warnings)
+  gradeMaterials();
+  spreadLooks();
   buildSpheres();
   layout();
   // compile everything up front so the first flip doesn't hitch
