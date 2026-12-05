@@ -32,11 +32,6 @@ html, body {
   touch-action: none;
 }
 
-/* phones: the page scrolls through a tall spacer while the canvas stays fixed */
-html.scrolling, html.scrolling body { height: auto; overflow-x: hidden; overflow-y: auto; }
-html.scrolling #stage { touch-action: pan-y; }
-.scroll-spacer { position: relative; width: 1px; height: 0; pointer-events: none; }
-
 .grain {
   position: fixed; inset: -50%;
   pointer-events: none;
@@ -116,7 +111,7 @@ html.scrolling #stage { touch-action: pan-y; }
 
 @media (max-width: 720px) {
   .nav { display: none; }
-  .top { padding: 22px 20px 26px; background: linear-gradient(#fff 55%, rgba(255,255,255,0)); }
+  .top { padding: 22px 20px 0; }
   .hint, .year, .reveal { display: none; }
   .bottom { grid-template-columns: 1fr; justify-items: center; }
 }

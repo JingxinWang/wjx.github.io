@@ -451,55 +451,89 @@ function pickColumns() {
   return best;
 }
 
-// Phones: nine columns with tight gaps and slim side margins. If the grid is taller than
-// the screen the page scrolls: the canvas stays fixed and the camera pans with the scroll.
-const MOBILE_MAX_W = 720, MOBILE_COLS = 9, MOBILE_PAD_TOP = 76, MOBILE_PAD_BOTTOM = 60;
-const MOBILE_SPACING = 2.16;   // tighter gaps between spheres on phones
-const MOBILE_FILL_W = 0.97;    // share of the screen width the grid uses (small side margins)
-const scrollCam = { on: false, y0: 0, perPx: 0 };
-const spacer = document.createElement('div');
-spacer.className = 'scroll-spacer';
-document.body.appendChild(spacer);
+// Phones: the grid fills the whole screen, edge to edge, like a poster. The column count
+// is the one that gives the biggest spheres while all 78 still fit; the cells left over
+// stay empty, scattered in small clusters, so the page reads as one full sheet.
+const MOBILE_MAX_W = 720;
+const MOBILE_PAD = { top: 58, bottom: 10, side: 4 };   // CSS px around the grid
+const MOBILE_CELL = 2.16;     // cell size in world units (sphere diameter 2 + a hairline gap)
+const MOBILE_MIN_GAPS = 0.06; // leave at least this share of cells empty
+
+function rng(seed) {
+  let x = seed >>> 0;
+  return () => ((x = (x * 1664525 + 1013904223) >>> 0) / 4294967296);
+}
+
+// pick `count` empty cells in a cols×rows grid, grouped into little clusters
+function pickGaps(cols, rows, count) {
+  const rnd = rng(cols * 131 + rows * 7 + 2016);
+  const empty = new Set();
+  while (empty.size < count) {
+    let c = Math.floor(rnd() * cols), r = Math.floor(rnd() * rows);
+    const size = 1 + Math.floor(rnd() * 4);           // 1–4 cells per cluster
+    for (let k = 0; k < size && empty.size < count; k++) {
+      empty.add(r * cols + c);
+      if (rnd() < 0.5) c = Math.min(cols - 1, Math.max(0, c + (rnd() < 0.5 ? -1 : 1)));
+      else r = Math.min(rows - 1, Math.max(0, r + (rnd() < 0.5 ? -1 : 1)));
+    }
+  }
+  return empty;
+}
+
+function mobileGrid() {
+  const W = window.innerWidth - MOBILE_PAD.side * 2;
+  const H = window.innerHeight - MOBILE_PAD.top - MOBILE_PAD.bottom;
+  const need = Math.ceil(COUNT * (1 + MOBILE_MIN_GAPS));
+  let best = null;
+  for (let cols = 4; cols <= 16; cols++) {
+    const cw = W / cols;
+    for (let rows = Math.ceil(need / cols); rows <= Math.ceil(need / cols) + 8; rows++) {
+      const ch = H / rows;
+      const ratio = ch / cw;
+      if (ratio < 0.86 || ratio > 1.16) continue;     // cells stay close to square
+      const size = Math.min(cw, ch);
+      if (!best || size > best.size + 0.01) best = { cols, rows, cw, ch, size };
+    }
+  }
+  if (best) return best;
+  const cols = 9, cw = W / cols;                       // odd screen shapes: plain grid
+  return { cols, rows: Math.ceil(COUNT / cols), cw, ch: cw };
+}
 
 function layout() {
   const aspect = window.innerWidth / window.innerHeight;
-  const mobile = window.innerWidth < MOBILE_MAX_W;
-  const cols = mobile ? MOBILE_COLS : pickColumns();
-  const rows = Math.ceil(COUNT / cols);
-  const sp = mobile ? MOBILE_SPACING : SPACING;
-  spheres.forEach((s, i) => {
-    const r = Math.floor(i / cols), c = i % cols;
-    s.home.set((c - (cols - 1) / 2) * sp, ((rows - 1) / 2 - r) * sp, 0);
-    s.delay = r * 0.1 + c * 0.04;
-  });
-
-  const gridW = mobile ? (cols - 1) * sp + RADIUS * 2 : cols * sp;  // phones: measure edge to edge
-  const gridH = rows * sp;
   const tanH = Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2);
-  document.documentElement.classList.toggle('scrolling', mobile);
 
-  if (mobile) {
-    // fit the width only; height becomes page scroll
-    const camZ = (gridW / MOBILE_FILL_W) / 2 / (tanH * aspect) + RADIUS * 0.15;
-    const perPx = (2 * camZ * tanH) / window.innerHeight;   // world units per CSS pixel at z = 0
-    const gridTop = gridH / 2;
-    const pageH = Math.ceil(gridH / perPx + MOBILE_PAD_TOP + MOBILE_PAD_BOTTOM);
-    const fits = pageH <= window.innerHeight;
-    document.documentElement.classList.toggle('scrolling', !fits);
-    scrollCam.on = true;
-    scrollCam.perPx = perPx;
-    // fits on one screen: centre it (nudged down a little for the header); otherwise start at the top
-    scrollCam.y0 = fits ? (MOBILE_PAD_TOP - MOBILE_PAD_BOTTOM) * 0.5 * perPx
-                        : gridTop + MOBILE_PAD_TOP * perPx - camZ * tanH;
-    spacer.style.height = fits ? '0px' : `${pageH}px`;
-    camera.position.set(0, scrollCam.y0 - window.scrollY * perPx, camZ);
-    camera.lookAt(0, camera.position.y, 0);
+  if (window.innerWidth < MOBILE_MAX_W) {
+    const { cols, rows, cw, ch } = mobileGrid();
+    const perPx = MOBILE_CELL / Math.min(cw, ch);      // world units per CSS pixel
+    const sx = cw * perPx, sy = ch * perPx;
+    const gaps = pickGaps(cols, rows, cols * rows - COUNT);
+    let i = 0;
+    for (let cell = 0; cell < cols * rows && i < spheres.length; cell++) {
+      if (gaps.has(cell)) continue;
+      const r = Math.floor(cell / cols), c = cell % cols;
+      spheres[i].home.set((c - (cols - 1) / 2) * sx, ((rows - 1) / 2 - r) * sy, 0);
+      spheres[i].delay = r * 0.06 + c * 0.03;
+      i++;
+    }
+    // camera straight on, scaled so the grid spans the screen; shifted to sit under the header
+    const camZ = (perPx * window.innerHeight) / (2 * tanH);
+    const offY = ((MOBILE_PAD.top - MOBILE_PAD.bottom) / 2) * perPx;
+    camera.position.set(0, offY, camZ);
+    camera.lookAt(0, offY, 0);
     return;
   }
 
-  // desktop / tablet: fit the whole grid on screen
-  scrollCam.on = false;
-  spacer.style.height = '0px';
+  // desktop / tablet: regular grid that fits the window
+  const cols = pickColumns();
+  const rows = Math.ceil(COUNT / cols);
+  spheres.forEach((s, i) => {
+    const r = Math.floor(i / cols), c = i % cols;
+    s.home.set((c - (cols - 1) / 2) * SPACING, ((rows - 1) / 2 - r) * SPACING, 0);
+    s.delay = r * 0.1 + c * 0.04;
+  });
+  const gridW = cols * SPACING, gridH = rows * SPACING;
   const distH = (gridH / USABLE_H) / 2 / tanH;
   const distW = (gridW / USABLE_W) / 2 / (tanH * aspect);
   camera.position.set(0, -SPACING * 0.04, Math.max(distH, distW) + RADIUS);
@@ -615,11 +649,6 @@ function tick() {
     tilt.g0 += (tilt.g - tilt.g0) * k;
     tilt.x = THREE.MathUtils.clamp((tilt.b - tilt.b0) / 22, -1, 1);
     tilt.y = THREE.MathUtils.clamp((tilt.g - tilt.g0) / 22, -1, 1);
-  }
-
-  if (scrollCam.on) {
-    camera.position.y = scrollCam.y0 - window.scrollY * scrollCam.perPx;
-    camera.lookAt(0, camera.position.y, 0);
   }
 
   pointerSmooth.lerp(pointerInside ? pointer : new THREE.Vector2(0, 0), 1 - Math.pow(0.0015, dt));
