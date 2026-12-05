@@ -457,25 +457,60 @@ function pickColumns() {
 const MOBILE_MAX_W = 720;
 const MOBILE_PAD = { top: 58, bottom: 10, side: 4 };   // CSS px around the grid
 const MOBILE_CELL = 2.16;     // cell size in world units (sphere diameter 2 + a hairline gap)
-const MOBILE_MIN_GAPS = 0.06; // leave at least this share of cells empty
+const MOBILE_MIN_GAPS = 0.20; // leave at least this share of cells empty
 
 function rng(seed) {
   let x = seed >>> 0;
   return () => ((x = (x * 1664525 + 1013904223) >>> 0) / 4294967296);
 }
 
-// pick `count` empty cells in a cols×rows grid, grouped into little clusters
+// pick `count` empty cells in a cols×rows grid: small clusters (1–3 cells), spread evenly.
+// The grid is cut into horizontal bands, one cluster per band, and the clusters step across
+// the columns in a shuffled order, so the holes cover the whole sheet instead of bunching up.
 function pickGaps(cols, rows, count) {
   const rnd = rng(cols * 131 + rows * 7 + 2016);
+  const sizes = [];
+  for (let left = count; left > 0;) {
+    const n = Math.min(left, 1 + Math.floor(rnd() * 3));
+    sizes.push(n); left -= n;
+  }
+  const colOrder = [];
+  while (colOrder.length < sizes.length) {
+    const row = [...Array(cols).keys()];
+    for (let i = row.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [row[i], row[j]] = [row[j], row[i]]; }
+    colOrder.push(...row);
+  }
   const empty = new Set();
-  while (empty.size < count) {
-    let c = Math.floor(rnd() * cols), r = Math.floor(rnd() * rows);
-    const size = 1 + Math.floor(rnd() * 4);           // 1–4 cells per cluster
-    for (let k = 0; k < size && empty.size < count; k++) {
-      empty.add(r * cols + c);
-      if (rnd() < 0.5) c = Math.min(cols - 1, Math.max(0, c + (rnd() < 0.5 ? -1 : 1)));
-      else r = Math.min(rows - 1, Math.max(0, r + (rnd() < 0.5 ? -1 : 1)));
+  const free = (r, c) => r >= 0 && r < rows && c >= 0 && c < cols && !empty.has(r * cols + c);
+  // a cell is "lonely" if no other cluster's hole touches it, so clusters stay apart
+  const near = (r, c, mine) => {
+    for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) {
+      const k = (r + dr) * cols + (c + dc);
+      if (r + dr >= 0 && r + dr < rows && c + dc >= 0 && c + dc < cols && empty.has(k) && !mine.has(k)) return true;
     }
+    return false;
+  };
+  sizes.forEach((size, j) => {
+    const r0 = Math.floor((j * rows) / sizes.length);
+    const r1 = Math.max(r0 + 1, Math.floor(((j + 1) * rows) / sizes.length));
+    let r = r0 + Math.floor(rnd() * (r1 - r0)), c = colOrder[j];
+    const mine = new Set();
+    for (let tries = 0; tries < 40 && (!free(r, c) || near(r, c, mine)); tries++) {
+      r = r0 + Math.floor(rnd() * (r1 - r0)); c = Math.floor(rnd() * cols);
+    }
+    for (let k = 0; k < size; k++) {
+      if (!free(r, c)) break;
+      empty.add(r * cols + c); mine.add(r * cols + c);
+      const steps = [[0, 1], [0, -1], [1, 0], [-1, 0]].filter(([dr, dc]) => free(r + dr, c + dc) && !near(r + dr, c + dc, mine));
+      if (!steps.length) break;
+      const [dr, dc] = steps[Math.floor(rnd() * steps.length)];
+      r += dr; c += dc;
+    }
+  });
+  // top up if a cluster got cut short: take free cells away from other holes, spread by row
+  for (let t = 0; empty.size < count && t < 5000; t++) {
+    const r = Math.floor(rnd() * rows), c = Math.floor(rnd() * cols);
+    if (free(r, c) && (t > 2000 || !near(r, c, new Set()))) empty.add(r * cols + c);
   }
   return empty;
 }
