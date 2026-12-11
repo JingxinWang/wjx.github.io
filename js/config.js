@@ -2,7 +2,7 @@
    网站设置 SITE SETTINGS  —— 主要只需要改这个文件
    ========================================================= */
 window.SITE = {
-  name: "Wang Jingxin",
+  name: "Jingxin Wang",
   tagline: "3D Visual Art · Digital Design · Installation",
 
   /* ---------- 图片云的形状 CLOUD SHAPE ----------
@@ -112,7 +112,7 @@ window.SITE = {
   /* About 页面（about.html），文字来自 WordPress 的 About 页面（用 \n\n 分段） */
   about: {
     photo: "assets/img/about.webp",
-    text: "Jingxin Wang is a Berlin-based transnational artist working across digital imagery, 3D modelling and hybrid material based installation. Moving between digital and physical processes, her work investigates how species and environments can be deconstructed, reconfigured and imagined beyond existing boundaries.",
+    text: "Jingxin Wang (b. 1992) is a Berlin-based transnational artist working across digital imagery and hybrid material based installation. Her work investigates how species and environments can be deconstructed, reconfigured and imagined beyond existing boundaries.",
     links: [
       { label: "Instagram", url: "https://www.instagram.com/wjx_hasnoenglishname/" },
       { label: "Email", text: "contact@wangjingxin.online", url: "mailto:contact@wangjingxin.online" }
