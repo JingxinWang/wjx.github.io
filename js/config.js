@@ -112,7 +112,7 @@ window.SITE = {
   /* About 页面（about.html），文字来自 WordPress 的 About 页面（用 \n\n 分段） */
   about: {
     photo: "assets/img/about.webp",
-    text: "Wang Jingxin is a Chinese visual artist based in Berlin, Germany. Her practice spans 3D visual art, digital design and physical installation, often reflecting on the complex entanglements between humans, non-human beings and technology.\n\nJingxin’s work combines inspiration from nature and the physical human form with visions of a technological future: hybrid creatures, apocalyptic prophecies and possible futures for our world. Drawing on posthumanist thought and speculative aesthetics, she explores how digital media and material processes, such as additive manufacturing, can expand visual narratives beyond traditional forms.\n\nHer projects have intersected with underground music, fashion and cultural experimentation, weaving personal mythology together with broader social imaginaries. Through these intersections, Jingxin builds immersive visual worlds that oscillate between the organic and the synthetic, the intimate and the futuristic.",
+    text: "Jingxin Wang is a Berlin-based transnational artist working across digital imagery, 3D modelling and hybrid material based installation. Moving between digital and physical processes, her work investigates how species and environments can be deconstructed, reconfigured and imagined beyond existing boundaries.",
     links: [
       { label: "Instagram", url: "https://www.instagram.com/wjx_hasnoenglishname/" },
       { label: "Email", text: "contact@wangjingxin.online", url: "mailto:contact@wangjingxin.online" }
