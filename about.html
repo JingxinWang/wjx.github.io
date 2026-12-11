@@ -41,6 +41,8 @@
       document.getElementById("aboutLinks").innerHTML = (A.links || [])
         .map(l => /^mailto:/i.test(l.url)
           ? `<li><a href="${esc(l.url)}">${esc(l.label)}${l.text ? `: ${esc(l.text)}` : ""} →</a></li>`   // opens the visitor's mail app
+          : l.download   // a file on this site (e.g. the CV): download it instead of opening a new tab
+          ? `<li><a href="${esc(l.url)}" download>${esc(l.label)} ↓</a></li>`
           : `<li><a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.label)} →</a></li>`).join("");
       requestAnimationFrame(() => document.body.classList.add("ready"));
     })();

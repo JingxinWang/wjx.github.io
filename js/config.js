@@ -112,10 +112,11 @@ window.SITE = {
   /* About 页面（about.html），文字来自 WordPress 的 About 页面（用 \n\n 分段） */
   about: {
     photo: "assets/img/about.webp",
-    text: "Jingxin Wang (b. 1992) is a Berlin-based transnational artist working across digital imagery and hybrid material based installation. Her work investigates how species and environments can be deconstructed, reconfigured and imagined beyond existing boundaries.",
+    text: "Jingxin Wang (b. 1992) is a Berlin-based transnational artist working across digital imagery and hybrid material based installation.\n\nHer work investigates how species and environments can be deconstructed, reconfigured and imagined beyond existing boundaries.",
     links: [
       { label: "Instagram", url: "https://www.instagram.com/wjx_hasnoenglishname/" },
-      { label: "Email", text: "contact@wangjingxin.online", url: "mailto:contact@wangjingxin.online" }
+      { label: "Email", text: "contact@wangjingxin.online", url: "mailto:contact@wangjingxin.online" },
+      { label: "CV", url: "assets/cv/JingxinWang_ArtistCV.pdf", download: true }   // 点击直接下载 PDF
     ]
   }
 };
