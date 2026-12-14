@@ -5,6 +5,27 @@ window.SITE = {
   name: "Wang Jingxin",
   tagline: "3D Visual Art · Digital Design · Installation",
 
+  /* ---------- 搜索引擎 SEO ----------
+     这里的内容会写进每个页面给 Google 看的部分（标题、简介、人物资料）。
+     ★ 改了这里、About 文字或项目内容之后，运行一次:  python build.py   然后再上传。 */
+  seo: {
+    url: "https://wangjingxin.online",
+    person: "Jingxin Wang",                    // 搜索结果里用的名字
+    altNames: ["Wang Jingxin"],                // 名字的其他写法
+    title: "Jingxin Wang (Wang Jingxin) — Artist, Berlin",   // 主页在 Google 里显示的标题
+    description: "Jingxin Wang (Wang Jingxin, b. 1992) is a Berlin-based artist working across digital imagery, 3D and hybrid material-based installation. Works, biography, CV and contact.",
+    jobTitle: "Artist",
+    birthYear: "1992", birthPlace: "Shenzhen, China", basedIn: "Berlin, Germany",
+    education: ["ÉSAD Pyrénées", "Shenzhen University"],
+    award: "Dazed 100 (2022)",
+    image: "assets/img/about.webp",            // 人物照片
+    shareImage: "assets/og.jpg",               // 分享链接时显示的图（1200×630）
+    profiles: [                                // 确定是你本人的主页（Instagram 等）
+      "https://www.instagram.com/wjx_hasnoenglishname/",
+      "https://www.dazeddigital.com/projects/article/57620/1/jingxin-wang"
+    ]
+  },
+
   /* ---------- 图片云的形状 CLOUD SHAPE ----------
      可选:
        "circle"  圆形        "ellipse" 椭圆      "heart" 心形
@@ -117,6 +138,18 @@ window.SITE = {
       { label: "Instagram", url: "https://www.instagram.com/wjx_hasnoenglishname/" },
       { label: "Email", text: "contact@wangjingxin.online", url: "mailto:contact@wangjingxin.online" },
       { label: "CV", url: "assets/cv/JingxinWang_ArtistCV.pdf", download: true }   // 点击直接下载 PDF
+    ],
+    /* 媒体报道（显示在 About 页面最下面；不想显示就把整段 press 删掉） */
+    press: [
+      { year: 2023, outlet: "NewLife", title: "Visualizing the Subconscious: A Conversation with Digital Artist Jingxin Wang", url: "https://www.newlife.io/research/visualizing-the-subconscious-a-conversation-with-digital-artist-jingxin-wang" },
+      { year: 2023, outlet: "NTS Radio", title: "SVBKVLT w/ Jingxin & Horse.Summoner", url: "https://www.nts.live/shows/svbkvlt/episodes/svbkvlt-9th-march-2023" },
+      { year: 2022, outlet: "Dazed", title: "Dazed 100", url: "https://www.dazeddigital.com/projects/article/57620/1/jingxin-wang" },
+      { year: 2022, outlet: "Metal Magazine", title: "Interview", url: "https://metalmagazine.eu/en/post/interview/jingxin-wang" },
+      { year: 2022, outlet: "AQNB", title: "Migration artwork", url: "https://www.aqnb.com/2022/01/18/see-you-on-the-server-aqnb-announces-a-temporary-hiatus-to-work-on-a-10-year-anthology-while-migrating-away-from-instagram-onto-discord/" },
+      { year: 2021, outlet: "Hypebae China", title: "Interview", url: "https://mp.weixin.qq.com/s/cnxTJfHESGUsyamQEnqA-w" },
+      { year: 2021, outlet: "Coeval Magazine", title: "Interview", url: "https://www.coeval-magazine.com/coeval/wjx" },
+      { year: 2021, outlet: "FACT", title: "Prettybwoy “Tayutau”", url: "https://www.factmag.com/2021/08/19/prettybwoy-taytau/" },
+      { year: 2021, outlet: "FACT", title: "Yen Tech “Extinction Game”", url: "https://www.factmag.com/2021/06/04/yen-tech-jingxin-wang-extinction-game/" }
     ]
   }
 };
@@ -124,7 +157,8 @@ window.SITE = {
 /* =========================================================
    项目 PROJECTS
    每个项目:
-     id          网址用的英文 id（唯一，不要空格）
+     id          项目的英文 id（唯一，不要空格）
+     slug        网址里的名字，例如 "techno-domestication" → techno-domestication.html（定了以后不要改）
      title       标题
      year        年份
      category    分类（顶部菜单会自动生成）
@@ -159,7 +193,7 @@ window.PROJECTS = [
      图片也可以是 .mp4（会自动循环静音播放，像 GIF 一样）
      其他 7 个项目的内容在 js/content.js 里，写法一样。 */
   {
-    id: "work-in-orbit",
+    id: "work-in-orbit", slug: "works-in-orbit",
     title: "Works In Orbit", subtitle: "Virtual to Physical Explorations",
     year: 2025,
     category: "Art",
@@ -187,18 +221,18 @@ window.PROJECTS = [
       { type: "pullquote", html: "It’s an exploration of how digital and virtual visual ideas travel through space, evolving into tangible forms. Through additive manufacturing and experimental processes, these works transform ephemeral concepts into physical installations, orbiting between imagination and reality, questioning the boundary of materiality and perception." }
     ]
   },
-  { id: "techno", title: "Techno Domestication", subtitle: "Posthumanism & Additive Manufacturing", year: 2025, category: "Art", cover: img("techno"),
+  { id: "techno", slug: "techno-domestication", title: "Techno Domestication", subtitle: "Posthumanism & Additive Manufacturing", year: 2025, category: "Art", cover: img("techno"),
     images: ["assets/img/techno/techno-01.webp", "assets/img/techno/techno-02.webp", "assets/img/techno/techno-03.webp", "assets/img/techno/techno-04.webp", "assets/img/techno/techno-05.webp", "assets/img/techno/techno-06.webp", "assets/img/techno/techno-07.webp", "assets/img/techno/techno-08.webp", "assets/img/techno/techno-09.webp", "assets/img/techno/techno-10.webp", img("techdom-1-1-take4"), img("techdom-1-2-take2"), img("techdom-2-take1"), img("techdom-3-take2-copy"), img("techdom-concept-take1")] },
-  { id: "public-art", title: "Public Art", subtitle: "“Grit” w/ MODE Festival", year: 2025, category: "Art", cover: img("publicart"),
+  { id: "public-art", slug: "public-art", title: "Public Art", subtitle: "“Grit” w/ MODE Festival", year: 2025, category: "Art", cover: img("publicart"),
     images: ["assets/img/public-art/public-art-01.webp", "assets/img/public-art/public-art-02.webp", "assets/img/public-art/public-art-03.webp", "assets/img/public-art/public-art-04.webp", "assets/img/public-art/public-art-05.webp", "assets/img/public-art/public-art-06.webp", "assets/img/public-art/public-art-07.webp", "assets/img/public-art/public-art-08.webp", "assets/img/public-art/public-art-09.webp", "assets/img/public-art/public-art-10.webp"] },
-  { id: "event", title: "Event Visuals", subtitle: "Event visuals w/ Soft Centre, Asymmetry, Creamcake etc.", year: 2025, category: "Event", cover: img("event"),
+  { id: "event", slug: "event-visuals", title: "Event Visuals", subtitle: "Event visuals w/ Soft Centre, Asymmetry, Creamcake etc.", year: 2025, category: "Event", cover: img("event"),
     images: ["assets/img/event/event-01.webp", "assets/img/event/event-02.webp", "assets/img/event/event-03.webp", "assets/img/event/event-04.webp", "assets/img/event/event-06.webp", "assets/img/event/event-07.webp", "assets/img/event/event-08.webp", "assets/img/event/event-11.webp", "assets/img/event/event-12.webp", "assets/img/event/event-13.webp"] },
-  { id: "club", title: "Club Visuals", subtitle: "From Shanghai to Elsewhere", year: 2025, category: "Music", cover: img("club"),
+  { id: "club", slug: "club-visuals", title: "Club Visuals", subtitle: "From Shanghai to Elsewhere", year: 2025, category: "Music", cover: img("club"),
     images: ["assets/img/club/club-01.webp", "assets/img/club/club-02.webp", "assets/img/club/club-03.webp", "assets/img/club/club-04.webp", "assets/img/club/club-05.webp", "assets/img/club/club-06.webp", "assets/img/club/club-08.webp", "assets/img/club/club-10.webp", "assets/img/club/club-11.webp", "assets/img/club/club-12.webp"] },
-  { id: "music", title: "Music Visuals", subtitle: "Across Scenes", year: 2025, category: "Music", cover: img("music"),
+  { id: "music", slug: "music-visuals", title: "Music Visuals", subtitle: "Across Scenes", year: 2025, category: "Music", cover: img("music"),
     images: ["assets/img/music/music-01.webp", "assets/img/music/music-02.webp", "assets/img/music/music-03.webp", "assets/img/music/music-04.webp", "assets/img/music/music-05.webp", "assets/img/music/music-06.webp", "assets/img/music/music-08.webp", "assets/img/music/music-09.webp", "assets/img/music/music-10.webp", "assets/img/music/music-11.webp"] },
-  { id: "chronicle", title: "Chronicle of Becoming", subtitle: "Evolving Mythologies", year: 2025, category: "Art", cover: img("chronicle"),
+  { id: "chronicle", slug: "chronicle-of-becoming", title: "Chronicle of Becoming", subtitle: "Evolving Mythologies", year: 2025, category: "Art", cover: img("chronicle"),
     images: ["assets/img/chronicle/chronicle-01.webp", "assets/img/chronicle/chronicle-02.webp", "assets/img/chronicle/chronicle-03.webp", "assets/img/chronicle/chronicle-04.webp", "assets/img/chronicle/chronicle-05.webp", "assets/img/chronicle/chronicle-06.webp", "assets/img/chronicle/chronicle-07.webp", "assets/img/chronicle/chronicle-09.webp", "assets/img/chronicle/chronicle-10.webp", "assets/img/chronicle/chronicle-11.webp"] },
-  { id: "fashion", title: "Fashion Collaborations", year: 2025, category: "Fashion", cover: img("fashion"),
+  { id: "fashion", slug: "fashion-collaborations", title: "Fashion Collaborations", year: 2025, category: "Fashion", cover: img("fashion"),
     images: ["assets/img/fashion/fashion-01.webp", "assets/img/fashion/fashion-02.webp", "assets/img/fashion/fashion-03.webp", "assets/img/fashion/fashion-04.webp", "assets/img/fashion/fashion-05.webp", "assets/img/fashion/fashion-06.webp", "assets/img/fashion/fashion-07.webp", "assets/img/fashion/fashion-08.webp", "assets/img/fashion/fashion-09.webp", "assets/img/fashion/fashion-10.webp"] }
 ];

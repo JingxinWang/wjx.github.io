@@ -7,7 +7,10 @@
   Object.entries(S.theme || {}).forEach(([k, v]) => document.documentElement.style.setProperty("--" + k, v));
   document.getElementById("brand").textContent = S.name || "";
 
-  const id = new URLSearchParams(location.search).get("id");
+  // Each project has its own page (<slug>.html, made by build.py) that sets PROJECT_ID.
+  // The old address project.html?id=... still works: it forwards to the new page.
+  const id = window.PROJECT_ID || new URLSearchParams(location.search).get("id");
+  const projectUrl = window.projectUrl || (p => p.link || `${p.slug || p.id}.html`);
   const i = P.findIndex(p => p.id === id);
   const el = document.getElementById("proj");
   // Arriving from a click in the cloud: start on the same full-screen image, then dissolve it into the page.
@@ -27,7 +30,11 @@
 
   const p = P[i];
   const next = P[(i + 1) % P.length];
-  document.title = `${p.title} — ${S.name || ""}`;
+  if (!window.PROJECT_ID) {
+    if (/^https?:$/.test(location.protocol)) return location.replace(projectUrl(p) + location.hash);
+    document.title = `${p.title} — ${S.name || ""}`;
+  }
+  const alt = esc(`${p.title} by ${(S.seo || {}).person || S.name || ""}`);
 
   const paragraphs = String(p.description || "").split(/\n\s*\n/).filter(Boolean).map(t => `<p>${esc(t)}</p>`).join("");
   const credits = (p.credits || []).map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("");
@@ -36,7 +43,7 @@
   // .mp4 files play like GIFs (muted loop); everything else is an image.
   const media = src => /\.(mp4|webm)$/i.test(src)
     ? `<video src="${esc(src)}" poster="${esc(src.replace(/\.(mp4|webm)$/i, "-poster.jpg"))}" autoplay muted loop playsinline preload="metadata"></video>`
-    : `<img src="${esc(src)}" alt="" loading="lazy">`;
+    : `<img src="${esc(src)}" alt="${alt}" loading="lazy">`;
 
   // Content blocks. The html inside them is written by you (config.js / content.js), so it is trusted.
   const block = b => {
@@ -89,9 +96,9 @@
     </div>
     ${p.video ? `<div class="proj-video"><iframe src="${esc(p.video)}" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen title="${esc(p.title)}"></iframe></div>` : ""}
     ${blocks || `<div class="proj-gallery">
-      ${gallery.map(src => `<img src="${esc(src)}" alt="" loading="lazy">`).join("")}
+      ${gallery.map(src => `<img src="${esc(src)}" alt="${alt}" loading="lazy">`).join("")}
     </div>`}
-    ${next && next !== p ? `<a class="proj-next" href="${esc(next.link || "project.html?id=" + encodeURIComponent(next.id))}"><small>Next project</small><span>${esc(next.title)} →</span></a>` : ""}
+    ${next && next !== p ? `<a class="proj-next" href="${esc(projectUrl(next))}"><small>Next project</small><span>${esc(next.title)} →</span></a>` : ""}
   `;
 
   // Landscape images span the full width of the gallery.

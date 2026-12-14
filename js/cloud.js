@@ -8,13 +8,12 @@
   const noHover = matchMedia("(hover: none)").matches;
 
   const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-  const projectUrl = p => p.link || `project.html?id=${encodeURIComponent(p.id)}`;
+  const projectUrl = window.projectUrl;   // from common.js
   const rand = (a, b) => a + Math.random() * (b - a);
 
   /* ---------- static text (theme + site name are set by common.js) ---------- */
   const taglineEl = document.getElementById("tagline");   // not on the current homepage
   if (taglineEl) taglineEl.textContent = S.tagline || "";
-  if (S.name) document.title = S.name;
 
   if (!P.length) {
     stage.innerHTML = window.SITE

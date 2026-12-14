@@ -40,3 +40,13 @@ python serve.py
 2. 把 website 文件夹里的**所有内容**上传到仓库根目录（网页上 “Add file → Upload files” 拖进去即可）。
 3. 仓库 Settings → Pages → Source 选 `main` 分支、`/ (root)`，保存。
 4. 一两分钟后访问 `https://你的用户名.github.io`。
+
+## 搜索引擎（Google）—— 上传前运行 build.py
+改了 `js/config.js`（名字、About、项目列表、`seo` 设置）或 `js/content.js` 之后，运行一次：
+```
+python build.py
+```
+它把文字直接写进各个页面的 HTML（Google 不运行脚本也能读到），为每个项目生成自己的页面
+（例如 `techno-domestication.html`，名字来自项目的 `slug`），并更新 `sitemap.xml`、`robots.txt`。
+项目页的 .html 是自动生成的，不要直接改；HTML 里的 `<!--bake:...-->`、`<!--seo-->` 注释不要删。
+旧地址 `project.html?id=...` 会自动跳到新页面。
