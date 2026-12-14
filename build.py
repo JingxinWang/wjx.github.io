@@ -169,11 +169,12 @@ def person_ld(site, full=True):
 def render_project(site, projects, blocks_by_id, p):
     alt = esc(f'{p["title"]} by {site["seo"]["person"]}')
 
-    def media(src):
+    def media(src, caption=None):
         if re.search(r"\.(mp4|webm)$", src, re.I):
             poster = re.sub(r"\.(mp4|webm)$", "-poster.jpg", src, flags=re.I)
             return f'<video src="{esc(src)}" poster="{esc(poster)}" muted loop playsinline preload="none"></video>'
-        return f'<img src="{esc(src)}" alt="{alt}" loading="lazy">'
+        a = esc(f"{plain(caption)} — {html.unescape(alt)}") if caption and plain(caption) else alt
+        return f'<img src="{esc(src)}" alt="{a}" loading="lazy">'
 
     def cap(b):
         return f'<figcaption>{b["caption"]}</figcaption>' if b.get("caption") else ""
@@ -190,14 +191,14 @@ def render_project(site, projects, blocks_by_id, p):
         if t == "pullquote":
             return f'<blockquote class="b-pullquote">{b.get("html", "")}</blockquote>'
         if t == "image":
-            return f'<figure class="b-image">{media(b["src"])}{cap(b)}</figure>'
+            return f'<figure class="b-image">{media(b["src"], b.get("caption"))}{cap(b)}</figure>'
         if t in ("images", "slideshow"):
             return '<div class="b-row">' + "".join(f'<div class="b-cell">{media(s)}</div>' for s in b.get("items", [])) + "</div>"
         if t == "grid":
             out = []
             for it in b.get("items", []):
                 o = {"src": it} if isinstance(it, str) else it
-                out.append(f'<figure class="b-cell">{media(o["src"])}{cap(o)}</figure>')
+                out.append(f'<figure class="b-cell">{media(o["src"], o.get("caption"))}{cap(o)}</figure>')
             return '<div class="b-grid">' + "".join(out) + "</div>"
         if t == "compare":
             return f'<div class="b-row"><div class="b-cell">{media(b["before"])}</div><div class="b-cell">{media(b["after"])}</div></div>'
@@ -236,6 +237,40 @@ def render_project(site, projects, blocks_by_id, p):
     {body}
     {f'<a class="proj-next" href="{esc(url_of(nxt))}"><small>Next project</small><span>{esc(nxt["title"])} →</span></a>' if nxt is not p else ""}
   ''', bl or []
+
+
+def project_images(p, blocks):
+    """[(src, caption text)] for every still image of a project, in page order, without repeats."""
+    out, seen = [], set()
+
+    def add(src, caption=None):
+        if src and src not in seen and not re.search(r"\.(mp4|webm)$", src, re.I):
+            seen.add(src)
+            out.append((src, plain(caption) if caption else ""))
+
+    def walk(bl):
+        for b in bl:
+            t = b.get("type")
+            if t == "image":
+                add(b.get("src"), b.get("caption"))
+            elif t in ("images", "slideshow"):
+                for x in b.get("items", []):
+                    add(x)
+            elif t == "grid":
+                for it in b.get("items", []):
+                    add(it, None) if isinstance(it, str) else add(it.get("src"), it.get("caption"))
+            elif t == "compare":
+                add(b.get("before")); add(b.get("after"))
+            elif t == "columns":
+                for c in b.get("cols", []):
+                    walk(c.get("blocks", []))
+
+    add(p.get("cover"))
+    walk(blocks)
+    if not blocks:
+        for x in p.get("images", []):
+            add(x)
+    return out
 
 
 def first_text(blocks):
@@ -330,6 +365,9 @@ def main():
     write("about.html", doc)
 
     # ----- project.html (old address, forwards to the new pages) + one page per project -----
+    page_images = {"": [(seo["shareImage"], f"{person}, {seo.get('jobTitle', 'Artist')}")],
+                   "about.html": [(about["photo"], person)] if about.get("photo") else [],
+                   "works.html": [(p["cover"], f'{p["title"]} by {person}') for p in projects]}
     tpl = read("project.html")
     tpl = fill(fill(fill(fill(tpl, "seo", head(seo, f"Project — {person}", "", "project.html", "", "", [], noindex=True)),
                          "brand", brand), "proj", ""), "pid", "")
@@ -340,7 +378,17 @@ def main():
         sub = f': {p["subtitle"]}' if p.get("subtitle") else ""
         desc = f'{p["title"]}{sub} — {person}. {desc}' if person not in desc else desc
         page = f"{slug_of(p)}.html"
-        imgs = [f"{base}/{s}" for s in ([p["cover"]] + p.get("images", [])) if not re.search(r"\.(mp4|webm)$", s, re.I)][:12]
+        pics = project_images(p, bl)
+        label = f'{p["title"]} by {person}'
+        credit, skip = seo.get("imageCredit"), set(seo.get("creditExclude", []))
+        imgs = []
+        for src, c in pics:
+            o = {"@type": "ImageObject", "contentUrl": f"{base}/{src}", "caption": f"{c} — {label}" if c else label}
+            if credit and src not in skip:   # shown by Google Images as creator / credit / copyright
+                o.update({"creator": {"@type": "Person", "@id": base + "/#person", "name": credit}, "creditText": credit,
+                          "copyrightNotice": f"© {credit}", "acquireLicensePage": base + "/about.html"})
+            imgs.append(o)
+        page_images[page] = [(src, f"{c} — {label}" if c else label) for src, c in pics]
         ld = {"@context": "https://schema.org", "@type": "VisualArtwork" if p.get("category") == "Art" else "CreativeWork",
               "name": p["title"], "alternateName": p.get("subtitle"), "url": f"{base}/{page}", "description": plain(desc, 300),
               "image": imgs, "dateCreated": str(p.get("year") or ""), "genre": p.get("category"),
@@ -359,8 +407,10 @@ def main():
     # ----- sitemap.xml + robots.txt -----
     today = datetime.date.today().isoformat()
     pages = [("", "1.0"), ("about.html", "0.9"), ("works.html", "0.9")] + [(f"{s}.html", "0.7") for s in slugs]
-    write("sitemap.xml", '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + "".join(
-        f"  <url><loc>{base}/{u}</loc><lastmod>{today}</lastmod><priority>{pr}</priority></url>\n" for u, pr in pages) + "</urlset>\n")
+    def pics_xml(u):   # the images on each page, so Google Images can find them
+        return "".join(f"\n    <image:image><image:loc>{esc(base + '/' + src)}</image:loc></image:image>" for src, _ in page_images.get(u, []))
+    write("sitemap.xml", '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">\n' + "".join(
+        f"  <url><loc>{base}/{u}</loc><lastmod>{today}</lastmod><priority>{pr}</priority>{pics_xml(u)}{chr(10) + '  ' if page_images.get(u) else ''}</url>\n" for u, pr in pages) + "</urlset>\n")
     write("robots.txt", f"User-agent: *\nAllow: /\nDisallow: /backup/\nDisallow: /nutemperor/BACKUP/\n\nSitemap: {base}/sitemap.xml\n")
     print(f"完成：3 个页面 + {len(own)} 个项目页 + sitemap.xml + robots.txt")
     for s in slugs:

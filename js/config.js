@@ -20,6 +20,12 @@ window.SITE = {
     award: "Dazed 100 (2022)",
     image: "assets/img/about.webp",            // 人物照片
     shareImage: "assets/og.jpg",               // 分享链接时显示的图（1200×630）
+    imageCredit: "Jingxin Wang",               // 图片的作者 / 版权署名（Google 图片搜索里显示）
+    creditExclude: [                           // 不是你的图（媒体截图、别人的照片）写在这里，就不会标你的版权
+      "assets/img/event/event-15.webp",
+      "assets/img/event/event-16.webp",
+      "assets/img/event/event-17.webp"
+    ],
     profiles: [                                // 确定是你本人的主页（Instagram 等）
       "https://www.instagram.com/wjx_hasnoenglishname/",
       "https://www.wikidata.org/wiki/Q142574277",

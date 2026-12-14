@@ -41,9 +41,11 @@
   const gallery = (p.images || []).filter(src => src !== p.cover);
 
   // .mp4 files play like GIFs (muted loop); everything else is an image.
-  const media = src => /\.(mp4|webm)$/i.test(src)
+  // Images with a caption use it in their alt text (same rule as build.py).
+  const altOf = cap => { const c = String(cap || "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim(); return c ? `${esc(c)} — ${alt}` : alt; };
+  const media = (src, cap) => /\.(mp4|webm)$/i.test(src)
     ? `<video src="${esc(src)}" poster="${esc(src.replace(/\.(mp4|webm)$/i, "-poster.jpg"))}" autoplay muted loop playsinline preload="metadata"></video>`
-    : `<img src="${esc(src)}" alt="${alt}" loading="lazy">`;
+    : `<img src="${esc(src)}" alt="${altOf(cap)}" loading="lazy">`;
 
   // Content blocks. The html inside them is written by you (config.js / content.js), so it is trusted.
   const block = b => {
@@ -52,12 +54,12 @@
       case "heading": return `<h2 class="b-heading">${b.html || ""}</h2>`;
       case "quote": return `<blockquote class="b-quote">${b.html || ""}</blockquote>`;
       case "pullquote": return `<blockquote class="b-pullquote">${b.html || ""}</blockquote>`;
-      case "image": return `<figure class="b-image" style="${b.width ? `max-width:${+b.width}px` : ""}">${media(b.src)}${b.caption ? `<figcaption>${b.caption}</figcaption>` : ""}</figure>`;
+      case "image": return `<figure class="b-image" style="${b.width ? `max-width:${+b.width}px` : ""}">${media(b.src, b.caption)}${b.caption ? `<figcaption>${b.caption}</figcaption>` : ""}</figure>`;
       case "images": return `<div class="b-row${b.crop === "square" ? " square" : ""}">${(b.items || []).map(s => `<div class="b-cell">${media(s)}</div>`).join("")}</div>`;
       // Grid like WordPress: { cols, square, items: [src | { src, caption, big }] }; big = 2 columns × 2 rows.
       case "grid": return `<div class="b-grid${b.square ? " square" : ""}" style="--cols:${+b.cols || 3}">${(b.items || []).map(it => {
         const o = typeof it === "string" ? { src: it } : it;
-        return `<figure class="b-cell${o.big ? " big" : ""}">${media(o.src)}${o.caption ? `<figcaption>${o.caption}</figcaption>` : ""}</figure>`;
+        return `<figure class="b-cell${o.big ? " big" : ""}">${media(o.src, o.caption)}${o.caption ? `<figcaption>${o.caption}</figcaption>` : ""}</figure>`;
       }).join("")}</div>`;
       case "slideshow": return `<div class="b-slides" data-i="0">
           <div class="b-slides-track">${(b.items || []).map(s => `<div class="b-slide">${media(s)}</div>`).join("")}</div>
