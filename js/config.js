@@ -22,6 +22,7 @@ window.SITE = {
     shareImage: "assets/og.jpg",               // 分享链接时显示的图（1200×630）
     profiles: [                                // 确定是你本人的主页（Instagram 等）
       "https://www.instagram.com/wjx_hasnoenglishname/",
+      "https://www.wikidata.org/wiki/Q142574277",
       "https://www.dazeddigital.com/projects/article/57620/1/jingxin-wang"
     ]
   },
