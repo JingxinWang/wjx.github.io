@@ -19,7 +19,7 @@ os.chdir(ROOT)
 for _s in (sys.stdout, sys.stderr):   # Chinese messages must not crash on consoles that cannot show them
     try: _s.reconfigure(errors="replace")
     except Exception: pass
-RESERVED = {"index", "works", "about", "project", "404"}
+RESERVED = {"index", "works", "about", "project", "imprint", "404"}
 
 
 # ---------- read SITE / PROJECTS / PROJECT_BLOCKS out of the .js files ----------
@@ -297,7 +297,7 @@ def main():
     slugs = [slug_of(p) for p in own]
     for s in slugs:
         if s in RESERVED or not re.fullmatch(r"[a-z0-9][a-z0-9-]*", s) or slugs.count(s) > 1:
-            sys.exit(f'项目的 slug "{s}" 不能用（要唯一，只能用小写英文、数字和 -，不能叫 index / works / about / project）。')
+            sys.exit(f'项目的 slug "{s}" 不能用（要唯一，只能用小写英文、数字和 -，不能叫 index / works / about / project / imprint）。')
 
     # share image (1200x630) from the first project's cover, once
     if not os.path.exists(seo["shareImage"]):

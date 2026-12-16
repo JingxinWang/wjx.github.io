@@ -8,6 +8,8 @@
   window.projectUrl = p => p.link || `${encodeURIComponent(p.slug || p.id)}.html`;
   const brand = document.getElementById("brand");
   if (brand) brand.textContent = S.name || "";
+  // Footer: the copyright year is always the current year.
+  document.querySelectorAll("[data-year]").forEach(el => { el.textContent = new Date().getFullYear(); });
   const here = location.pathname.split("/").pop() || "index.html";
   document.querySelectorAll(".pagenav a").forEach(a => a.classList.toggle("on", a.getAttribute("href") === here));
 })();
